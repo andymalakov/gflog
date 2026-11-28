@@ -2,8 +2,8 @@ package com.epam.deltix.gflog.benchmark.ffm;
 
 import java.lang.foreign.MemorySegment;
 
+import static com.epam.deltix.gflog.benchmark.util.UnsafeAccess.UNSAFE;
 import static com.epam.deltix.gflog.core.util.Util.SIZE_OF_SHORT;
-import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
 import static com.epam.deltix.gflog.core.util.Util.makeShort;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT_UNALIGNED;

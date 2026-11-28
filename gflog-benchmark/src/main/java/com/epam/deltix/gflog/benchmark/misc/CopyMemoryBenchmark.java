@@ -1,6 +1,5 @@
 package com.epam.deltix.gflog.benchmark.misc;
 
-import com.epam.deltix.gflog.core.util.Util;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.RunnerException;
@@ -9,7 +8,7 @@ import org.openjdk.jmh.runner.options.OptionsBuilder;
 
 import java.util.concurrent.TimeUnit;
 
-import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
+import static com.epam.deltix.gflog.benchmark.util.UnsafeAccess.UNSAFE;
 
 
 @Warmup(iterations = 2, time = 5)
@@ -22,8 +21,8 @@ public class CopyMemoryBenchmark {
 
     private static final int SIZE = 64;
 
-    private final long address1 = Util.UNSAFE.allocateMemory(SIZE + 15) + 7 & (~7);
-    private final long address2 = Util.UNSAFE.allocateMemory(SIZE + 15) + 7 & (~7);
+    private final long address1 = UNSAFE.allocateMemory(SIZE + 15) + 7 & (~7);
+    private final long address2 = UNSAFE.allocateMemory(SIZE + 15) + 7 & (~7);
 
     {
         for (int i = 0; i < SIZE + 8; i++) {

@@ -1,6 +1,5 @@
 package com.epam.deltix.gflog.benchmark.misc;
 
-import com.epam.deltix.gflog.core.util.Util;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.RunnerException;
@@ -9,7 +8,7 @@ import org.openjdk.jmh.runner.options.OptionsBuilder;
 
 import java.util.concurrent.TimeUnit;
 
-import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
+import static com.epam.deltix.gflog.benchmark.util.UnsafeAccess.UNSAFE;
 
 
 @Warmup(iterations = 3, time = 5)
@@ -24,7 +23,7 @@ public class SetMemoryBenchmark {
     private static final int WORDS = SIZE / 8;
     private static final int STEP = 64;
 
-    private final long address = (Util.UNSAFE.allocateMemory(SIZE + 7) + 7) & (~7);
+    private final long address = (UNSAFE.allocateMemory(SIZE + 7) + 7) & (~7);
 
     {
         for (int i = 0; i < SIZE; i++) {

@@ -14,8 +14,8 @@ import com.epam.deltix.gflog.benchmark.ffm.Target.SegmentTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.StaticHeapTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.StaticNativeTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.UnsafeTarget;
+import com.epam.deltix.gflog.benchmark.util.UnsafeAccess;
 import com.epam.deltix.gflog.core.util.Formatting;
-import com.epam.deltix.gflog.core.util.Util;
 
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
@@ -40,7 +40,7 @@ public final class FfmSelfCheck {
 
         for (final Tables table : tables) {
             final byte[] array = new byte[CAPACITY];
-            checks += check(table, new UnsafeTarget(array, Util.ARRAY_BYTE_BASE_OFFSET, CAPACITY), MemorySegment.ofArray(array));
+            checks += check(table, new UnsafeTarget(array, UnsafeAccess.ARRAY_BYTE_BASE_OFFSET, CAPACITY), MemorySegment.ofArray(array));
             checks += check(table, new SegmentTarget(MemorySegment.ofArray(array)), MemorySegment.ofArray(array));
             checks += check(table, new HeapSegmentTarget(array), MemorySegment.ofArray(array));
             checks += check(table, new HeapRebuiltTarget(array), MemorySegment.ofArray(array));

@@ -1,5 +1,6 @@
 package com.epam.deltix.gflog.benchmark.ffm;
 
+import com.epam.deltix.gflog.benchmark.util.UnsafeAccess;
 import com.epam.deltix.gflog.core.util.Buffer;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
 import com.epam.deltix.gflog.core.util.Util;
@@ -7,7 +8,7 @@ import com.epam.deltix.gflog.core.util.Util;
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 
-import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
+import static com.epam.deltix.gflog.benchmark.util.UnsafeAccess.UNSAFE;
 
 
 /**
@@ -68,7 +69,7 @@ public final class UnsafeBuffer implements MutableBuffer {
 
     @Override
     public void wrap(final byte[] buffer) {
-        addressOffset = Util.ARRAY_BYTE_BASE_OFFSET;
+        addressOffset = UnsafeAccess.ARRAY_BYTE_BASE_OFFSET;
         capacity = buffer.length;
         byteArray = buffer;
         byteBuffer = null;
@@ -80,7 +81,7 @@ public final class UnsafeBuffer implements MutableBuffer {
             Util.verifyBounds(buffer, offset, length);
         }
 
-        addressOffset = Util.ARRAY_BYTE_BASE_OFFSET + offset;
+        addressOffset = UnsafeAccess.ARRAY_BYTE_BASE_OFFSET + offset;
         capacity = length;
         byteArray = buffer;
         byteBuffer = null;
@@ -95,7 +96,7 @@ public final class UnsafeBuffer implements MutableBuffer {
             addressOffset = address(buffer);
         } else {
             byteArray = array(byteBuffer);
-            addressOffset = Util.ARRAY_BYTE_BASE_OFFSET + arrayOffset(byteBuffer);
+            addressOffset = UnsafeAccess.ARRAY_BYTE_BASE_OFFSET + arrayOffset(byteBuffer);
         }
 
         capacity = buffer.capacity();
@@ -114,7 +115,7 @@ public final class UnsafeBuffer implements MutableBuffer {
             addressOffset = address(buffer) + offset;
         } else {
             byteArray = array(buffer);
-            addressOffset = Util.ARRAY_BYTE_BASE_OFFSET + arrayOffset(buffer) + offset;
+            addressOffset = UnsafeAccess.ARRAY_BYTE_BASE_OFFSET + arrayOffset(buffer) + offset;
         }
 
         capacity = length;
@@ -276,7 +277,7 @@ public final class UnsafeBuffer implements MutableBuffer {
             Util.verifyBounds(dst, offset, length);
         }
 
-        UNSAFE.copyMemory(byteArray, addressOffset + index, dst, Util.ARRAY_BYTE_BASE_OFFSET + offset, length);
+        UNSAFE.copyMemory(byteArray, addressOffset + index, dst, UnsafeAccess.ARRAY_BYTE_BASE_OFFSET + offset, length);
     }
 
     @Override
@@ -305,7 +306,7 @@ public final class UnsafeBuffer implements MutableBuffer {
             dstBaseOffset = address(dstBuffer);
         } else {
             dstByteArray = array(dstBuffer);
-            dstBaseOffset = Util.ARRAY_BYTE_BASE_OFFSET + arrayOffset(dstBuffer);
+            dstBaseOffset = UnsafeAccess.ARRAY_BYTE_BASE_OFFSET + arrayOffset(dstBuffer);
         }
 
         UNSAFE.copyMemory(byteArray, addressOffset + index, dstByteArray, dstBaseOffset + dstOffset, length);
@@ -323,7 +324,7 @@ public final class UnsafeBuffer implements MutableBuffer {
             Util.verifyBounds(src, offset, length);
         }
 
-        UNSAFE.copyMemory(src, Util.ARRAY_BYTE_BASE_OFFSET + offset, byteArray, addressOffset + index, length);
+        UNSAFE.copyMemory(src, UnsafeAccess.ARRAY_BYTE_BASE_OFFSET + offset, byteArray, addressOffset + index, length);
     }
 
     @Override
@@ -347,7 +348,7 @@ public final class UnsafeBuffer implements MutableBuffer {
             srcBaseOffset = address(srcBuffer);
         } else {
             srcByteArray = array(srcBuffer);
-            srcBaseOffset = Util.ARRAY_BYTE_BASE_OFFSET + arrayOffset(srcBuffer);
+            srcBaseOffset = UnsafeAccess.ARRAY_BYTE_BASE_OFFSET + arrayOffset(srcBuffer);
         }
 
         UNSAFE.copyMemory(srcByteArray, srcBaseOffset + srcIndex, byteArray, addressOffset + index, length);

@@ -5,7 +5,7 @@ import org.openjdk.jmh.annotations.*;
 import java.lang.foreign.MemorySegment;
 import java.util.concurrent.TimeUnit;
 
-import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
+import static com.epam.deltix.gflog.benchmark.util.UnsafeAccess.UNSAFE;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
 /**

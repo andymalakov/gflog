@@ -8,7 +8,7 @@ import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
+import static com.epam.deltix.gflog.benchmark.util.UnsafeAccess.UNSAFE;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT_UNALIGNED;
 

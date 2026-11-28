@@ -1,44 +1,15 @@
 package com.epam.deltix.gflog.core.util;
 
-import sun.misc.Unsafe;
-
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.security.AccessController;
-import java.security.PrivilegedExceptionAction;
 
 import static java.lang.invoke.MethodType.methodType;
 
 
 public final class Util {
-
-    public static final Unsafe UNSAFE;
-    public static final long ARRAY_BYTE_BASE_OFFSET;
-    public static final long ARRAY_SHORT_BASE_OFFSET;
-    public static final long ARRAY_INT_BASE_OFFSET;
-    public static final long ARRAY_LONG_BASE_OFFSET;
-
-    static {
-        try {
-            final PrivilegedExceptionAction<Unsafe> action = () -> {
-                final Field f = Unsafe.class.getDeclaredField("theUnsafe");
-                f.setAccessible(true);
-                return (Unsafe) f.get(null);
-            };
-
-            UNSAFE = AccessController.doPrivileged(action);
-            ARRAY_BYTE_BASE_OFFSET = UNSAFE.arrayBaseOffset(byte[].class);
-            ARRAY_SHORT_BASE_OFFSET = UNSAFE.arrayBaseOffset(short[].class);
-            ARRAY_INT_BASE_OFFSET = UNSAFE.arrayBaseOffset(int[].class);
-            ARRAY_LONG_BASE_OFFSET = UNSAFE.arrayBaseOffset(long[].class);
-        } catch (final Exception ex) {
-            throw new Error(ex);
-        }
-    }
 
     public static final int SIZE_OF_BYTE = 1;
     public static final int SIZE_OF_CHAR = 2;

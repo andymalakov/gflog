@@ -12,9 +12,9 @@ import com.epam.deltix.gflog.benchmark.ffm.Target.SegmentTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.StaticHeapTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.StaticNativeTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.UnsafeTarget;
+import com.epam.deltix.gflog.benchmark.util.UnsafeAccess;
 import com.epam.deltix.gflog.core.util.Formatting;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
-import com.epam.deltix.gflog.core.util.Util;
 import org.openjdk.jmh.annotations.*;
 
 import java.lang.foreign.MemorySegment;
@@ -45,7 +45,7 @@ public class FfmFormattingBenchmark {
     private int offset = 3;
 
     private final byte[] array = new byte[CAPACITY];
-    private final Target arrayUsink = new UnsafeTarget(array, Util.ARRAY_BYTE_BASE_OFFSET, CAPACITY);
+    private final Target arrayUsink = new UnsafeTarget(array, UnsafeAccess.ARRAY_BYTE_BASE_OFFSET, CAPACITY);
     private final Target arrayF = new SegmentTarget(MemorySegment.ofArray(array));
     private final Target arrayP = new HeapRebuiltTarget(array);
     private final Target arrayS = new StaticHeapTarget();
