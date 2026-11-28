@@ -3,7 +3,7 @@ package com.epam.deltix.gflog.core.layout;
 import com.epam.deltix.gflog.api.LogLevel;
 import com.epam.deltix.gflog.core.LogRecordBean;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 import org.junit.Assert;
 
@@ -19,7 +19,7 @@ public abstract class AbstractLayoutTest {
     protected static final ZoneId UTC = ZoneId.of("UTC");
 
     protected final Layout layout;
-    protected final MutableBuffer buffer = UnsafeBuffer.allocateHeap(1024);
+    protected final MutableBuffer buffer = SegmentBuffer.allocateHeap(1024);
 
     public AbstractLayoutTest(final Layout layout) {
         this.layout = layout;
@@ -29,7 +29,7 @@ public abstract class AbstractLayoutTest {
         final LogRecordBean record = new LogRecordBean();
         record.setLogLevel(level);
         record.setTimestamp(timestamp);
-        record.setMessage(new UnsafeBuffer(message.getBytes()));
+        record.setMessage(new SegmentBuffer(message.getBytes()));
         record.setLogName(Util.fromUtf8String("java.util.Object"));
         record.setThreadName(Util.fromUtf8String("main"));
 

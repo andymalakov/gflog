@@ -5,7 +5,7 @@ import com.epam.deltix.gflog.core.LogRecord;
 import com.epam.deltix.gflog.core.LogRecordBean;
 import com.epam.deltix.gflog.core.util.Formatting;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 
 import java.util.Arrays;
@@ -33,8 +33,8 @@ public class SafeAppender extends CompositeAppender {
 
         filter = new Filter(maxEntriesPerSecond);
 
-        warnMessage = new UnsafeBuffer();
-        warnBuffer = UnsafeBuffer.allocateHeap(256);
+        warnMessage = new SegmentBuffer();
+        warnBuffer = SegmentBuffer.allocateHeap(256);
         warnBufferOffset = Formatting.formatAsciiCharSequence(messagePrefix, warnBuffer, 0);
 
         warnRecord = new LogRecordBean();

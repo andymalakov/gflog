@@ -22,10 +22,6 @@ public final class Util {
     public static final long ARRAY_INT_BASE_OFFSET;
     public static final long ARRAY_LONG_BASE_OFFSET;
 
-    private static final long BYTE_BUFFER_HB_FIELD_OFFSET;
-    private static final long BYTE_BUFFER_OFFSET_FIELD_OFFSET;
-    private static final long BYTE_BUFFER_ADDRESS_FIELD_OFFSET;
-
     static {
         try {
             final PrivilegedExceptionAction<Unsafe> action = () -> {
@@ -39,9 +35,6 @@ public final class Util {
             ARRAY_SHORT_BASE_OFFSET = UNSAFE.arrayBaseOffset(short[].class);
             ARRAY_INT_BASE_OFFSET = UNSAFE.arrayBaseOffset(int[].class);
             ARRAY_LONG_BASE_OFFSET = UNSAFE.arrayBaseOffset(long[].class);
-            BYTE_BUFFER_HB_FIELD_OFFSET = UNSAFE.objectFieldOffset(ByteBuffer.class.getDeclaredField("hb"));
-            BYTE_BUFFER_OFFSET_FIELD_OFFSET = UNSAFE.objectFieldOffset(ByteBuffer.class.getDeclaredField("offset"));
-            BYTE_BUFFER_ADDRESS_FIELD_OFFSET = UNSAFE.objectFieldOffset(java.nio.Buffer.class.getDeclaredField("address"));
         } catch (final Exception ex) {
             throw new Error(ex);
         }
@@ -325,16 +318,16 @@ public final class Util {
         return result;
     }
 
-    public static UnsafeBuffer fromUtf8String(final String string) {
+    public static SegmentBuffer fromUtf8String(final String string) {
         final byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
-        return new UnsafeBuffer(bytes);
+        return new SegmentBuffer(bytes);
     }
 
-    public static UnsafeBuffer fromUtf8String(final String string, int limit) {
+    public static SegmentBuffer fromUtf8String(final String string, int limit) {
         final byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
 
         if (bytes.length <= limit) {
-            return new UnsafeBuffer(bytes);
+            return new SegmentBuffer(bytes);
         }
 
         byte b = bytes[limit];
@@ -349,7 +342,7 @@ public final class Util {
             }
         }
 
-        return new UnsafeBuffer(bytes, 0, limit);
+        return new SegmentBuffer(bytes, 0, limit);
     }
 
     public static String toUtf8String(final Buffer buffer) {
@@ -383,11 +376,7 @@ public final class Util {
         }
 
         final ByteBuffer buffer = ByteBuffer.allocateDirect(capacity + alignment);
-
-        final long address = address(buffer);
-        final int mask = alignment - 1;
-        final int remainder = (int) (address & mask);
-        final int offset = alignment - remainder;
+        final int offset = (alignment - buffer.alignmentOffset(0, alignment)) & (alignment - 1);
 
         buffer.limit(capacity + offset);
         buffer.position(offset);
@@ -407,36 +396,6 @@ public final class Util {
         buffer.limit(buffer.limit() - alignment);
 
         return buffer.slice();
-    }
-
-    /**
-     * Get the address at which the underlying buffer storage begins.
-     *
-     * @param buffer that wraps the underlying storage.
-     * @return the memory address at which the buffer storage begins.
-     */
-    static long address(final ByteBuffer buffer) {
-        return UNSAFE.getLong(buffer, BYTE_BUFFER_ADDRESS_FIELD_OFFSET);
-    }
-
-    /**
-     * Get the array from a read-only {@link ByteBuffer} similar to {@link ByteBuffer#array()}.
-     *
-     * @param buffer that wraps the underlying array.
-     * @return the underlying array.
-     */
-    static byte[] array(final ByteBuffer buffer) {
-        return (byte[]) UNSAFE.getObject(buffer, BYTE_BUFFER_HB_FIELD_OFFSET);
-    }
-
-    /**
-     * Get the array offset from a read-only {@link ByteBuffer} similar to {@link ByteBuffer#arrayOffset()}.
-     *
-     * @param buffer that wraps the underlying array.
-     * @return the underlying array offset at which this ByteBuffer starts.
-     */
-    static int arrayOffset(final ByteBuffer buffer) {
-        return UNSAFE.getInt(buffer, BYTE_BUFFER_OFFSET_FIELD_OFFSET);
     }
 
 }

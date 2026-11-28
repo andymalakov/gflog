@@ -1,6 +1,5 @@
 package com.epam.deltix.gflog.benchmark.ffm;
 
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
 import org.openjdk.jmh.annotations.*;
 
 import java.lang.foreign.MemorySegment;

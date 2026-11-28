@@ -1,5 +1,6 @@
 package com.epam.deltix.gflog.core.util;
 
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 
 
@@ -17,7 +18,7 @@ public interface MutableBuffer extends Buffer {
 
     void wrap(Buffer buffer, int offset, int length);
 
-    void wrap(long address, int length);
+    void wrap(MemorySegment segment);
 
 
     void putLong(int index, long value);

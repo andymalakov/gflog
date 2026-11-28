@@ -5,7 +5,7 @@ import com.epam.deltix.gflog.core.LogRecord;
 import com.epam.deltix.gflog.core.util.Buffer;
 import com.epam.deltix.gflog.core.util.Formatting;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 
 import java.util.Map;
 
@@ -214,7 +214,7 @@ public class GelfLayout extends Layout {
         builder.append(MESSAGE_FIELD);
 
         final String head = builder.toString();
-        return new UnsafeBuffer(head.getBytes());
+        return new SegmentBuffer(head.getBytes());
     }
 
     protected int computeLengthBase(final Buffer head) {

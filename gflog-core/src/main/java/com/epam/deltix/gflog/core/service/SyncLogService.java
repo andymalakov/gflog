@@ -4,12 +4,12 @@ import com.epam.deltix.gflog.core.LogRecord;
 import com.epam.deltix.gflog.core.Logger;
 import com.epam.deltix.gflog.core.appender.Appender;
 import com.epam.deltix.gflog.core.clock.Clock;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 
 
 final class SyncLogService extends LogService {
 
-    private final UnsafeBuffer buffer = new UnsafeBuffer();
+    private final SegmentBuffer buffer = new SegmentBuffer();
 
     private final LogRecordDecoder decoder;
     private final LogProcessor processor;

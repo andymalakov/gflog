@@ -4,7 +4,7 @@ import com.epam.deltix.gflog.api.LogDebug;
 import com.epam.deltix.gflog.api.LogLevel;
 import com.epam.deltix.gflog.core.LogRecord;
 import com.epam.deltix.gflog.core.layout.Layout;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 
 import java.io.IOException;
@@ -15,7 +15,7 @@ import java.nio.channels.WritableByteChannel;
 public abstract class NioAppender<T extends WritableByteChannel> extends Appender {
 
     protected final ByteBuffer byteBuffer;
-    protected final UnsafeBuffer buffer;
+    protected final SegmentBuffer buffer;
     protected final Layout layout;
 
     protected final int capacity;
@@ -31,7 +31,7 @@ public abstract class NioAppender<T extends WritableByteChannel> extends Appende
                           final Layout layout) {
         super(name, level);
 
-        this.buffer = UnsafeBuffer.allocateDirectedAlignedPadded(bufferCapacity, Util.DOUBLE_CACHE_LINE_SIZE);
+        this.buffer = SegmentBuffer.allocateDirectAlignedPadded(bufferCapacity, Util.DOUBLE_CACHE_LINE_SIZE);
         this.byteBuffer = buffer.byteBuffer();
         this.layout = layout;
         this.capacity = bufferCapacity;

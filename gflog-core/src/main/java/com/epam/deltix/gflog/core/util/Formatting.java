@@ -9,7 +9,7 @@ import static com.epam.deltix.gflog.core.util.Util.*;
 import static java.lang.Integer.toUnsignedLong;
 
 /**
- * Uses unsafe code to format primitive types to text representation. Use with care. Otherwise JVM will crash.
+ * Formats primitive types to text representation.
  */
 public final class Formatting {
 

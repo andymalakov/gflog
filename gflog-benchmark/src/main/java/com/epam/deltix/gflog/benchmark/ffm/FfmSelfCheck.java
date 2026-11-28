@@ -15,7 +15,6 @@ import com.epam.deltix.gflog.benchmark.ffm.Target.StaticHeapTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.StaticNativeTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.UnsafeTarget;
 import com.epam.deltix.gflog.core.util.Formatting;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 
 import java.lang.foreign.MemorySegment;

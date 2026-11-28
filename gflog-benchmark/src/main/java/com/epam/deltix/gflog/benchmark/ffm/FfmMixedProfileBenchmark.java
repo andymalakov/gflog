@@ -11,7 +11,6 @@ import com.epam.deltix.gflog.benchmark.ffm.Target.NativeSegmentTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.SegmentTarget;
 import com.epam.deltix.gflog.core.util.Formatting;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.infra.BenchmarkParams;
 

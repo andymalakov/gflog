@@ -3,6 +3,7 @@ package com.epam.deltix.gflog.core.service;
 import com.epam.deltix.gflog.core.util.Buffer;
 import com.epam.deltix.gflog.core.util.Util;
 
+import java.lang.invoke.VarHandle;
 import java.util.Arrays;
 
 
@@ -15,7 +16,7 @@ final class LogIndex {
 
         if (index >= map.length) {
             map = Arrays.copyOf(map, index << 1);
-            Util.UNSAFE.storeFence();
+            VarHandle.releaseFence();
             this.map = map;
         }
 

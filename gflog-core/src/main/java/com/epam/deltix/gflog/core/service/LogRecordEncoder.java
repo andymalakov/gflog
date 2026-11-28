@@ -1,9 +1,7 @@
 package com.epam.deltix.gflog.core.service;
 
 import com.epam.deltix.gflog.core.util.Buffer;
-
-import static com.epam.deltix.gflog.core.util.Util.ARRAY_BYTE_BASE_OFFSET;
-import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
+import com.epam.deltix.gflog.core.util.MutableBuffer;
 
 
 final class LogRecordEncoder {
@@ -33,20 +31,21 @@ final class LogRecordEncoder {
                        final Buffer threadName,
                        final byte[] messageBuffer,
                        final int messageLength,
-                       final long address) {
+                       final MutableBuffer buffer,
+                       final int offset) {
 
         final int threadNameLength = threadName.capacity();
-        final long threadNameAddress = address + ROOT_BLOCK_SIZE;
-        final long messageAddress = threadNameAddress + threadNameLength;
+        final int threadNameOffset = offset + ROOT_BLOCK_SIZE;
+        final int messageOffset = threadNameOffset + threadNameLength;
 
-        UNSAFE.putInt(address + LOG_NAME_OFFSET, logName);
-        UNSAFE.putLong(address + TIMESTAMP_OFFSET, timestamp);
-        UNSAFE.putLong(address + APPENDER_MASK_OFFSET, appenderMask);
-        UNSAFE.putByte(address + LOG_LEVEL_OFFSET, (byte) logLevel);
-        UNSAFE.putByte(address + THREAD_NAME_LENGTH_OFFSET, (byte) threadNameLength);
+        buffer.putInt(offset + LOG_NAME_OFFSET, logName);
+        buffer.putLong(offset + TIMESTAMP_OFFSET, timestamp);
+        buffer.putLong(offset + APPENDER_MASK_OFFSET, appenderMask);
+        buffer.putByte(offset + LOG_LEVEL_OFFSET, (byte) logLevel);
+        buffer.putByte(offset + THREAD_NAME_LENGTH_OFFSET, (byte) threadNameLength);
 
-        UNSAFE.copyMemory(threadName.byteArray(), threadName.address(), null, threadNameAddress, threadNameLength);
-        UNSAFE.copyMemory(messageBuffer, ARRAY_BYTE_BASE_OFFSET, null, messageAddress, messageLength);
+        buffer.putBytes(threadNameOffset, threadName, 0, threadNameLength);
+        buffer.putBytes(messageOffset, messageBuffer, 0, messageLength);
     }
 
 }

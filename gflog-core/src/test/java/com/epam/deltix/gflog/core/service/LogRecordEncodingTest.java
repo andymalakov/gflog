@@ -3,7 +3,7 @@ package com.epam.deltix.gflog.core.service;
 import com.epam.deltix.gflog.api.LogLevel;
 import com.epam.deltix.gflog.core.LogRecord;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 import org.junit.Assert;
 import org.junit.Test;
@@ -19,7 +19,7 @@ public class LogRecordEncodingTest {
 
     private final LogIndex index = new LogIndex();
     private final LogRecordDecoder decoder = new LogRecordDecoder(null, index, null);
-    private final MutableBuffer buffer = UnsafeBuffer.allocateDirect(CAPACITY + OFFSET);
+    private final MutableBuffer buffer = SegmentBuffer.allocateDirect(CAPACITY + OFFSET);
 
     @Test
     public void testSimple() {
@@ -40,7 +40,7 @@ public class LogRecordEncodingTest {
         final int logIndex = randomInt(1000);
         index.put(logName, logIndex);
 
-        final UnsafeBuffer thread = Util.fromUtf8String(threadName);
+        final SegmentBuffer thread = Util.fromUtf8String(threadName);
         final byte[] text = message.getBytes(StandardCharsets.UTF_8);
         final LogLevel level = randomLogLevel();
         final long timestamp = randomLong();
@@ -56,7 +56,8 @@ public class LogRecordEncodingTest {
                 thread,
                 text,
                 text.length,
-                buffer.address() + OFFSET
+                buffer,
+                OFFSET
         );
 
         final LogRecord actual = decoder.decode(buffer, OFFSET, size);

@@ -2,7 +2,7 @@ package com.epam.deltix.gflog.core.layout.template;
 
 import com.epam.deltix.gflog.core.LogRecordBean;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -33,7 +33,7 @@ public class DefaultDateTimeTemplateTest {
         zoneId = ZoneId.of(zone);
         template = new DefaultDateTimeTemplate("yyyy-MM-dd HH:mm:ss.SSSSSSSSS", zoneId);
         record = new LogRecordBean();
-        buffer = UnsafeBuffer.allocateHeap(29);
+        buffer = SegmentBuffer.allocateHeap(29);
     }
 
     @Parameterized.Parameters(name = "zoneId={0}")

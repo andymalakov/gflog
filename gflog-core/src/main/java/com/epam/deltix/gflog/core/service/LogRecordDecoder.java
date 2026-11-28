@@ -4,15 +4,15 @@ import com.epam.deltix.gflog.api.LogLevel;
 import com.epam.deltix.gflog.core.LogRecord;
 import com.epam.deltix.gflog.core.LogRecordBean;
 import com.epam.deltix.gflog.core.util.Buffer;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 
 
 final class LogRecordDecoder {
 
     private final LogRecordBean record = new LogRecordBean();
 
-    private final UnsafeBuffer threadName = new UnsafeBuffer();
-    private final UnsafeBuffer message = new UnsafeBuffer();
+    private final SegmentBuffer threadName = new SegmentBuffer();
+    private final SegmentBuffer message = new SegmentBuffer();
 
     private final LogLimitedEntry entry;
     private final LogIndex logIndex;
@@ -94,7 +94,7 @@ final class LogRecordDecoder {
         return logLevel < 0;
     }
 
-    private static int wrap(final Buffer buffer, final int offset, final int length, final UnsafeBuffer flyweight) {
+    private static int wrap(final Buffer buffer, final int offset, final int length, final SegmentBuffer flyweight) {
         flyweight.wrap(buffer, offset, length);
         return offset + length;
     }

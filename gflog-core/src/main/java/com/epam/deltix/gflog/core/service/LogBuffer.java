@@ -2,7 +2,7 @@ package com.epam.deltix.gflog.core.service;
 
 import com.epam.deltix.gflog.core.util.Buffer;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 
 import java.lang.foreign.Arena;
@@ -86,7 +86,7 @@ final class LogBuffer extends LogBufferPadding3 {
 
     private final MemorySegment data;
     private final ByteBuffer bytes;
-    private final UnsafeBuffer buffer;
+    private final SegmentBuffer buffer;
 
     private final int capacity;
     private final int mask;
@@ -101,7 +101,7 @@ final class LogBuffer extends LogBufferPadding3 {
 
         this.data = Arena.ofAuto().allocate(capacity, Util.DOUBLE_CACHE_LINE_SIZE);
         this.bytes = data.asByteBuffer();
-        this.buffer = new UnsafeBuffer(bytes);
+        this.buffer = new SegmentBuffer(data);
     }
 
     public MutableBuffer buffer() {

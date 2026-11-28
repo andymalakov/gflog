@@ -1,11 +1,34 @@
-package com.epam.deltix.gflog.core.util;
+package com.epam.deltix.gflog.benchmark.ffm;
 
+import com.epam.deltix.gflog.core.util.Buffer;
+import com.epam.deltix.gflog.core.util.MutableBuffer;
+import com.epam.deltix.gflog.core.util.Util;
+
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 
 import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
 
 
+/**
+ * The Unsafe-based MutableBuffer that gflog-core used before it moved to SegmentBuffer, kept as a reference for the
+ * FFM benchmarks. Only buffers created by this class can be wrapped by it.
+ */
 public final class UnsafeBuffer implements MutableBuffer {
+
+    private static final long BYTE_BUFFER_HB_FIELD_OFFSET;
+    private static final long BYTE_BUFFER_OFFSET_FIELD_OFFSET;
+    private static final long BYTE_BUFFER_ADDRESS_FIELD_OFFSET;
+
+    static {
+        try {
+            BYTE_BUFFER_HB_FIELD_OFFSET = UNSAFE.objectFieldOffset(ByteBuffer.class.getDeclaredField("hb"));
+            BYTE_BUFFER_OFFSET_FIELD_OFFSET = UNSAFE.objectFieldOffset(ByteBuffer.class.getDeclaredField("offset"));
+            BYTE_BUFFER_ADDRESS_FIELD_OFFSET = UNSAFE.objectFieldOffset(java.nio.Buffer.class.getDeclaredField("address"));
+        } catch (final Exception e) {
+            throw new Error(e);
+        }
+    }
 
     private long addressOffset;
     private int capacity;
@@ -69,10 +92,10 @@ public final class UnsafeBuffer implements MutableBuffer {
 
         if (buffer.isDirect()) {
             byteArray = null;
-            addressOffset = Util.address(buffer);
+            addressOffset = address(buffer);
         } else {
-            byteArray = Util.array(byteBuffer);
-            addressOffset = Util.ARRAY_BYTE_BASE_OFFSET + Util.arrayOffset(byteBuffer);
+            byteArray = array(byteBuffer);
+            addressOffset = Util.ARRAY_BYTE_BASE_OFFSET + arrayOffset(byteBuffer);
         }
 
         capacity = buffer.capacity();
@@ -88,10 +111,10 @@ public final class UnsafeBuffer implements MutableBuffer {
 
         if (buffer.isDirect()) {
             byteArray = null;
-            addressOffset = Util.address(buffer) + offset;
+            addressOffset = address(buffer) + offset;
         } else {
-            byteArray = Util.array(buffer);
-            addressOffset = Util.ARRAY_BYTE_BASE_OFFSET + Util.arrayOffset(buffer) + offset;
+            byteArray = array(buffer);
+            addressOffset = Util.ARRAY_BYTE_BASE_OFFSET + arrayOffset(buffer) + offset;
         }
 
         capacity = length;
@@ -99,7 +122,7 @@ public final class UnsafeBuffer implements MutableBuffer {
 
     @Override
     public void wrap(final Buffer buffer) {
-        addressOffset = buffer.address();
+        addressOffset = ((UnsafeBuffer) buffer).address();
         capacity = buffer.capacity();
         byteArray = buffer.byteArray();
         byteBuffer = buffer.byteBuffer();
@@ -111,13 +134,17 @@ public final class UnsafeBuffer implements MutableBuffer {
             Util.verifyBounds(offset, length, buffer.capacity());
         }
 
-        addressOffset = buffer.address() + offset;
+        addressOffset = ((UnsafeBuffer) buffer).address() + offset;
         capacity = length;
         byteArray = buffer.byteArray();
         byteBuffer = buffer.byteBuffer();
     }
 
     @Override
+    public void wrap(final MemorySegment segment) {
+        throw new UnsupportedOperationException();
+    }
+
     public void wrap(final long address, final int length) {
         addressOffset = address;
         capacity = length;
@@ -126,6 +153,10 @@ public final class UnsafeBuffer implements MutableBuffer {
     }
 
     @Override
+    public MemorySegment segment() {
+        throw new UnsupportedOperationException();
+    }
+
     public long address() {
         return addressOffset;
     }
@@ -271,10 +302,10 @@ public final class UnsafeBuffer implements MutableBuffer {
         final long dstBaseOffset;
         if (dstBuffer.isDirect()) {
             dstByteArray = null;
-            dstBaseOffset = Util.address(dstBuffer);
+            dstBaseOffset = address(dstBuffer);
         } else {
-            dstByteArray = Util.array(dstBuffer);
-            dstBaseOffset = Util.ARRAY_BYTE_BASE_OFFSET + Util.arrayOffset(dstBuffer);
+            dstByteArray = array(dstBuffer);
+            dstBaseOffset = Util.ARRAY_BYTE_BASE_OFFSET + arrayOffset(dstBuffer);
         }
 
         UNSAFE.copyMemory(byteArray, addressOffset + index, dstByteArray, dstBaseOffset + dstOffset, length);
@@ -313,10 +344,10 @@ public final class UnsafeBuffer implements MutableBuffer {
         final long srcBaseOffset;
         if (srcBuffer.isDirect()) {
             srcByteArray = null;
-            srcBaseOffset = Util.address(srcBuffer);
+            srcBaseOffset = address(srcBuffer);
         } else {
-            srcByteArray = Util.array(srcBuffer);
-            srcBaseOffset = Util.ARRAY_BYTE_BASE_OFFSET + Util.arrayOffset(srcBuffer);
+            srcByteArray = array(srcBuffer);
+            srcBaseOffset = Util.ARRAY_BYTE_BASE_OFFSET + arrayOffset(srcBuffer);
         }
 
         UNSAFE.copyMemory(srcByteArray, srcBaseOffset + srcIndex, byteArray, addressOffset + index, length);
@@ -330,7 +361,7 @@ public final class UnsafeBuffer implements MutableBuffer {
 
         UNSAFE.copyMemory(
                 srcBuffer.byteArray(),
-                srcBuffer.address(),
+                ((UnsafeBuffer) srcBuffer).address(),
                 byteArray,
                 addressOffset + index,
                 srcBuffer.capacity());
@@ -345,7 +376,7 @@ public final class UnsafeBuffer implements MutableBuffer {
 
         UNSAFE.copyMemory(
                 srcBuffer.byteArray(),
-                srcBuffer.address() + srcIndex,
+                ((UnsafeBuffer) srcBuffer).address() + srcIndex,
                 byteArray,
                 addressOffset + index,
                 length);
@@ -378,11 +409,21 @@ public final class UnsafeBuffer implements MutableBuffer {
     }
 
     public static UnsafeBuffer allocateDirectAligned(final int capacity, final int alignment) {
-        return new UnsafeBuffer(Util.allocateDirectAligned(capacity, alignment));
+        final ByteBuffer buffer = ByteBuffer.allocateDirect(capacity + alignment);
+        final int offset = (alignment - buffer.alignmentOffset(0, alignment)) & (alignment - 1);
+        return new UnsafeBuffer(buffer.position(offset).limit(offset + capacity).slice());
     }
 
-    public static UnsafeBuffer allocateDirectedAlignedPadded(final int capacity, final int alignment) {
-        return new UnsafeBuffer(Util.allocateDirectAlignedPadded(capacity, alignment));
+    private static long address(final ByteBuffer buffer) {
+        return UNSAFE.getLong(buffer, BYTE_BUFFER_ADDRESS_FIELD_OFFSET);
+    }
+
+    private static byte[] array(final ByteBuffer buffer) {
+        return (byte[]) UNSAFE.getObject(buffer, BYTE_BUFFER_HB_FIELD_OFFSET);
+    }
+
+    private static int arrayOffset(final ByteBuffer buffer) {
+        return UNSAFE.getInt(buffer, BYTE_BUFFER_OFFSET_FIELD_OFFSET);
     }
 
 }

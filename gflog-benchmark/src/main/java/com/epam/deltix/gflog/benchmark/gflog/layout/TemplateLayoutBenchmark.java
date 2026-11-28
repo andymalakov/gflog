@@ -6,7 +6,7 @@ import com.epam.deltix.gflog.core.layout.Layout;
 import com.epam.deltix.gflog.core.layout.TemplateLayoutFactory;
 import com.epam.deltix.gflog.core.util.Buffer;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
-import com.epam.deltix.gflog.core.util.UnsafeBuffer;
+import com.epam.deltix.gflog.core.util.SegmentBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.runner.Runner;
@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 public class TemplateLayoutBenchmark {
 
-    private final MutableBuffer buffer = UnsafeBuffer.allocateHeap(128);
+    private MutableBuffer buffer;
     private final LogRecordBean record = new LogRecordBean();
 
     private Layout layout;
@@ -39,6 +39,9 @@ public class TemplateLayoutBenchmark {
     @Param({"true", "false"})
     public boolean changeTimestamp;
 
+    @Param({"heap", "direct"})
+    public String output;
+
     private long timestamp = System.currentTimeMillis() * 1_000_000;
 
     @Setup
@@ -47,10 +50,11 @@ public class TemplateLayoutBenchmark {
         factory.setTemplate(template);
 
         layout = factory.create();
+        buffer = "direct".equals(output) ? SegmentBuffer.allocateDirect(128) : SegmentBuffer.allocateHeap(128);
 
         record.setLogLevel(LogLevel.INFO);
         record.setLogName(Util.fromUtf8String("12345678901234567890"));
-        record.setMessage(UnsafeBuffer.allocateDirect(64));
+        record.setMessage(SegmentBuffer.allocateDirect(64));
         record.setTimestamp(timestamp);
         record.setThreadName(Util.fromUtf8String("12345678901234567890"));
     }

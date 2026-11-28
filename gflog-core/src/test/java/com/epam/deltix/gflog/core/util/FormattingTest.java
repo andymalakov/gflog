@@ -25,7 +25,7 @@ public class FormattingTest {
     };
 
     private final byte[] array = new byte[1024];
-    private final MutableBuffer buffer = new UnsafeBuffer(new byte[1024]);
+    private final MutableBuffer buffer = new SegmentBuffer(new byte[1024]);
 
     @Test
     public void formatStrings() {

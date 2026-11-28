@@ -73,7 +73,7 @@ public class UtilTest {
     }
 
     private static void verifyUtf8Conversion(final String value, final int limit, final String expected) {
-        final UnsafeBuffer buffer = Util.fromUtf8String(value, limit);
+        final SegmentBuffer buffer = Util.fromUtf8String(value, limit);
         Assert.assertEquals(expected, Util.toUtf8String(buffer));
     }
 
@@ -82,7 +82,7 @@ public class UtilTest {
                                               final int offset,
                                               final int length,
                                               final int limit) {
-        final MutableBuffer buffer = new UnsafeBuffer(bytes);
+        final MutableBuffer buffer = new SegmentBuffer(bytes);
 
         final int newLength = Util.limitUtf8Length(buffer, offset, length, limit);
         final String actual = new String(bytes, offset, newLength, StandardCharsets.UTF_8);

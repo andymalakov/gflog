@@ -1,5 +1,6 @@
 package com.epam.deltix.gflog.core.util;
 
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 
 
@@ -7,7 +8,7 @@ public interface Buffer {
 
     int capacity();
 
-    long address();
+    MemorySegment segment();
 
 
     byte[] byteArray();
