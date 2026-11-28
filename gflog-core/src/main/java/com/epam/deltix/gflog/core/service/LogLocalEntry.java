@@ -8,6 +8,8 @@ import com.epam.deltix.gflog.core.util.Formatting;
 import com.epam.deltix.gflog.core.util.MutableBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 
+import java.nio.ByteBuffer;
+
 
 final class LogLocalEntry implements LogEntry, LogEntryTemplate {
 
@@ -924,14 +926,13 @@ final class LogLocalEntry implements LogEntry, LogEntryTemplate {
         Util.UNSAFE.putLong(entry.array(), TIMESTAMP_OFFSET, timestamp);
     }
 
-    void copyTo(final long address) {
-        Util.UNSAFE.copyMemory(
-                entry.array(),
-                LENGTH_OFFSET,
-                null,
-                address,
-                Util.align(length(), Util.SIZE_OF_LONG)
-        );
+    void copyTo(final ByteBuffer buffer, final int offset) {
+        final byte[] array = entry.array();
+        final int index = (int) (LENGTH_OFFSET - Util.ARRAY_BYTE_BASE_OFFSET);
+        // the claimed record has room up to the alignment, but the array may not
+        // (data starts at index 4 with compact object headers)
+        final int length = Math.min(Util.align(length(), Util.SIZE_OF_LONG), array.length - index);
+        buffer.put(offset, array, index, length);
     }
 
     void wrapTo(final MutableBuffer wrapper) {

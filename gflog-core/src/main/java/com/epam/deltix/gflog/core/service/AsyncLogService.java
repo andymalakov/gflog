@@ -9,10 +9,12 @@ import com.epam.deltix.gflog.core.metric.Counter;
 import com.epam.deltix.gflog.core.service.LogBuffer.BackpressureCallback;
 import com.epam.deltix.gflog.core.util.Util;
 
+import java.lang.foreign.MemorySegment;
 import java.util.concurrent.ThreadFactory;
 
 import static com.epam.deltix.gflog.core.util.Util.SIZE_OF_LONG;
-import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED;
 
 
 final class AsyncLogService extends LogService {
@@ -86,10 +88,9 @@ final class AsyncLogService extends LogService {
 
         try {
             final long timestamp = clock.nanoTime();
-            final long address = buffer.dataAddress() + offset;
 
             entry.onCommit(timestamp);
-            entry.copyTo(address);
+            entry.copyTo(buffer.bytes(), offset);
 
             buffer.commit(offset, required);
         } catch (final Throwable e) {
@@ -120,16 +121,16 @@ final class AsyncLogService extends LogService {
 
         try {
             final long timestamp = clock.nanoTime();
-            final long address = buffer.dataAddress() + offset;
+            final MemorySegment data = buffer.data();
 
             entry.onCommit(timestamp);
-            entry.copyTo(address);
+            entry.copyTo(buffer.bytes(), offset);
 
-            final byte logLevel = UNSAFE.getByte(address + LogRecordEncoder.LOG_LEVEL_OFFSET);
-            UNSAFE.putByte(address + LogRecordEncoder.LOG_LEVEL_OFFSET, (byte) ~logLevel);
+            final byte logLevel = data.get(JAVA_BYTE, offset + LogRecordEncoder.LOG_LEVEL_OFFSET);
+            data.set(JAVA_BYTE, offset + LogRecordEncoder.LOG_LEVEL_OFFSET, (byte) ~logLevel);
 
-            UNSAFE.putInt(address + required - LogRecordEncoder.EXCEPTION_POSITION_OFFSET, exceptionPosition);
-            UNSAFE.putInt(address + required - LogRecordEncoder.EXCEPTION_REAL_LENGTH_OFFSET, length);
+            data.set(JAVA_INT_UNALIGNED, offset + required - LogRecordEncoder.EXCEPTION_POSITION_OFFSET, exceptionPosition);
+            data.set(JAVA_INT_UNALIGNED, offset + required - LogRecordEncoder.EXCEPTION_REAL_LENGTH_OFFSET, length);
 
             exceptionIndex.put(offset, exception);
             buffer.commit(offset, required);

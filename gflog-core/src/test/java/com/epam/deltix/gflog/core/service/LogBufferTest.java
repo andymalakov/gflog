@@ -1,6 +1,5 @@
 package com.epam.deltix.gflog.core.service;
 
-import com.epam.deltix.gflog.core.util.Util;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -8,10 +7,14 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.IntStream;
+
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED;
 
 
 @RunWith(Parameterized.class)
@@ -64,6 +67,15 @@ public class LogBufferTest {
             Assert.assertTrue(offset >= 0);
             Assert.assertTrue(length >= 0);
             Assert.assertTrue(Integer.MAX_VALUE - offset - length >= 0);
+
+            if (length > 4) {
+                final byte number = buffer.getByte(offset + 4);
+                Assert.assertTrue(number >= 0 && number < producers.length);
+
+                for (int index = 5; index < length; index++) {
+                    Assert.assertEquals(number, buffer.getByte(offset + index));
+                }
+            }
         };
 
         final long deadline = System.currentTimeMillis() + 1000;
@@ -107,11 +119,11 @@ public class LogBufferTest {
                     continue;
                 }
 
-                final long address = buffer.dataAddress();
-                Util.UNSAFE.putInt(address + offset, 0);
+                final MemorySegment data = buffer.data();
+                data.set(JAVA_INT_UNALIGNED, offset, 0);
 
                 for (int index = 4; index < length; index++) {
-                    Util.UNSAFE.putByte(address + offset + index, (byte) number);
+                    data.set(JAVA_BYTE, offset + index, (byte) number);
                 }
 
                 if (commit) {

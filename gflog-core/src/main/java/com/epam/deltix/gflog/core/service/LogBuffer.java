@@ -5,52 +5,103 @@ import com.epam.deltix.gflog.core.util.MutableBuffer;
 import com.epam.deltix.gflog.core.util.UnsafeBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 
-import static com.epam.deltix.gflog.core.util.Util.UNSAFE;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
-final class LogBuffer {
+// the counters live in padded fields of a class hierarchy, because the JVM lays out superclass fields first
+// and keeps them apart, so each counter sits on its own pair of cache lines
+
+abstract class LogBufferPadding0 {
+
+    long p000, p001, p002, p003, p004, p005, p006, p007, p008, p009, p010, p011, p012, p013, p014, p015;
+
+}
+
+abstract class LogBufferTail extends LogBufferPadding0 {
+
+    long tail;
+
+}
+
+abstract class LogBufferPadding1 extends LogBufferTail {
+
+    long p100, p101, p102, p103, p104, p105, p106, p107, p108, p109, p110, p111, p112, p113, p114, p115;
+
+}
+
+abstract class LogBufferHead extends LogBufferPadding1 {
+
+    long head;
+
+}
+
+abstract class LogBufferPadding2 extends LogBufferHead {
+
+    long p200, p201, p202, p203, p204, p205, p206, p207, p208, p209, p210, p211, p212, p213, p214, p215;
+
+}
+
+abstract class LogBufferHeadCache extends LogBufferPadding2 {
+
+    long headCache;
+
+}
+
+abstract class LogBufferPadding3 extends LogBufferHeadCache {
+
+    long p300, p301, p302, p303, p304, p305, p306, p307, p308, p309, p310, p311, p312, p313, p314, p315;
+
+}
+
+final class LogBuffer extends LogBufferPadding3 {
 
     static final int MIN_CAPACITY = 64 * 1024;
     static final int MAX_CAPACITY = 1024 * 1024 * 1024;
 
     private static final int MAX_READ_LENGTH = 64 * 1024;
-
-    private static final int TAIL_OFFSET = Util.DOUBLE_CACHE_LINE_SIZE - Util.SIZE_OF_LONG;
-    private static final int HEAD_OFFSET = TAIL_OFFSET + Util.DOUBLE_CACHE_LINE_SIZE;
-    private static final int HEAD_CACHE_OFFSET = HEAD_OFFSET + Util.DOUBLE_CACHE_LINE_SIZE;
-
-    private static final int TRAILER_LENGTH = HEAD_CACHE_OFFSET + Util.SIZE_OF_LONG + Util.DOUBLE_CACHE_LINE_SIZE;
     private static final int INSUFFICIENT_SPACE = -1;
 
+    private static final VarHandle TAIL;
+    private static final VarHandle HEAD;
+    private static final VarHandle HEAD_CACHE;
+    // a byte buffer view costs the JIT fewer nodes per access than a memory segment one
+    private static final VarHandle INT = MethodHandles.byteBufferViewVarHandle(int[].class, ByteOrder.nativeOrder());
+
+    static {
+        try {
+            final MethodHandles.Lookup lookup = MethodHandles.lookup();
+            TAIL = lookup.findVarHandle(LogBufferTail.class, "tail", long.class);
+            HEAD = lookup.findVarHandle(LogBufferHead.class, "head", long.class);
+            HEAD_CACHE = lookup.findVarHandle(LogBufferHeadCache.class, "headCache", long.class);
+        } catch (final ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    private final MemorySegment data;
+    private final ByteBuffer bytes;
     private final UnsafeBuffer buffer;
 
     private final int capacity;
     private final int mask;
     private final int maxRecordLength;
 
-    private final long dataAddress;
-    private final long tailAddress;
-    private final long headAddress;
-    private final long headCacheAddress;
-
     LogBuffer(final int capacity) {
         verify(capacity);
-
-        final UnsafeBuffer buffer = UnsafeBuffer.allocateDirectedAlignedPadded(capacity + TRAILER_LENGTH, Util.DOUBLE_CACHE_LINE_SIZE);
-        buffer.wrap(buffer, 0, capacity);
-
-        final long dataAddress = buffer.address();
-        final long trailerAddress = dataAddress + capacity;
 
         this.capacity = capacity;
         this.mask = capacity - 1;
         this.maxRecordLength = capacity >>> 3;
 
-        this.buffer = buffer;
-        this.dataAddress = dataAddress;
-        this.tailAddress = trailerAddress + TAIL_OFFSET;
-        this.headAddress = trailerAddress + HEAD_OFFSET;
-        this.headCacheAddress = trailerAddress + HEAD_CACHE_OFFSET;
+        this.data = Arena.ofAuto().allocate(capacity, Util.DOUBLE_CACHE_LINE_SIZE);
+        this.bytes = data.asByteBuffer();
+        this.buffer = new UnsafeBuffer(bytes);
     }
 
     public MutableBuffer buffer() {
@@ -65,21 +116,40 @@ final class LogBuffer {
         return maxRecordLength;
     }
 
-    public long dataAddress() {
-        return dataAddress;
+    public MemorySegment data() {
+        return data;
+    }
+
+    public ByteBuffer bytes() {
+        return bytes;
     }
 
     // region Producers
 
+    // the rare paths (wrap around, stale head cache, backpressure) live in separate methods,
+    // so that the JIT keeps them out of the caller and the inlined fast path stays small
+
     public int tryClaim(final int length) {
         final int required = Util.align(length, LogRecordEncoder.ALIGNMENT);
-        long head = UNSAFE.getLongVolatile(null, headCacheAddress);
+        final long head = (long) HEAD_CACHE.getVolatile(this);
+        final long tail = (long) TAIL.getVolatile(this);
+        final int offset = (int) tail & mask;
+
+        if (required <= capacity - offset && tail + required - head <= capacity && TAIL.compareAndSet(this, tail, tail + required)) {
+            return offset;
+        }
+
+        return tryClaimSlow(required);
+    }
+
+    private int tryClaimSlow(final int required) {
+        long head = (long) HEAD_CACHE.getVolatile(this);
 
         int offset;
         int padding;
 
         while (true) {
-            final long tail = UNSAFE.getLongVolatile(null, tailAddress);
+            final long tail = (long) TAIL.getVolatile(this);
             offset = (int) tail & mask;
 
             final int continuous = capacity - offset;
@@ -88,22 +158,22 @@ final class LogBuffer {
             final long tailNext = tail + required + padding;
 
             if (tailNext - head > capacity) {
-                head = UNSAFE.getLongVolatile(null, headAddress);
+                head = (long) HEAD.getVolatile(this);
 
                 if (tailNext - head > capacity) {
                     return INSUFFICIENT_SPACE;
                 }
 
-                UNSAFE.putOrderedLong(null, headCacheAddress, head);
+                HEAD_CACHE.setRelease(this, head);
             }
 
-            if (UNSAFE.compareAndSwapLong(null, tailAddress, tail, tailNext)) {
+            if (TAIL.compareAndSet(this, tail, tailNext)) {
                 break;
             }
         }
 
         if (padding != 0) {
-            UNSAFE.putOrderedInt(null, dataAddress + offset, -padding);
+            INT.setRelease(bytes, offset, -padding);
             offset = 0;
         }
 
@@ -112,30 +182,42 @@ final class LogBuffer {
 
     public int claim(final int length, final BackpressureCallback callback) {
         final int required = Util.align(length, LogRecordEncoder.ALIGNMENT);
+        final long tail = (long) TAIL.getAndAdd(this, (long) required);
+        final int offset = (int) tail & mask;
+
+        if (required <= capacity - offset && tail + required - (long) HEAD_CACHE.getVolatile(this) <= capacity) {
+            return offset;
+        }
+
+        return claimSlow(tail, required, callback);
+    }
+
+    private int claimSlow(final long claimed, final int required, final BackpressureCallback callback) {
+        long tail = claimed;
 
         while (true) {
-            final long tail = UNSAFE.getAndAddLong(null, tailAddress, required);
             final long tailNext = tail + required;
 
             final int offset = (int) tail & mask;
             final int continuous = capacity - offset;
 
-            long head = UNSAFE.getLongVolatile(null, headCacheAddress);
+            long head = (long) HEAD_CACHE.getVolatile(this);
 
             if (tailNext - head > capacity) {
-                head = UNSAFE.getLongVolatile(null, headAddress);
+                head = (long) HEAD.getVolatile(this);
 
                 while (tailNext - head > capacity) {
                     callback.onBackpressure();
-                    head = UNSAFE.getLongVolatile(null, headAddress);
+                    head = (long) HEAD.getVolatile(this);
                 }
 
-                UNSAFE.putOrderedLong(null, headCacheAddress, head);
+                HEAD_CACHE.setRelease(this, head);
             }
 
             if (required > continuous) {
-                UNSAFE.putOrderedInt(null, dataAddress + offset, -continuous);
-                UNSAFE.putOrderedInt(null, dataAddress, continuous - required);
+                INT.setRelease(bytes, offset, -continuous);
+                INT.setRelease(bytes, 0, continuous - required);
+                tail = (long) TAIL.getAndAdd(this, (long) required);
                 continue;
             }
 
@@ -144,12 +226,12 @@ final class LogBuffer {
     }
 
     public void commit(final int offset, final int length) {
-        UNSAFE.putOrderedInt(null, dataAddress + offset, length);
+        INT.setRelease(bytes, offset, length);
     }
 
     public void abort(final int offset, final int length) {
         final int padding = Util.align(length, LogRecordEncoder.ALIGNMENT);
-        UNSAFE.putOrderedInt(null, dataAddress + offset, -padding);
+        INT.setRelease(bytes, offset, -padding);
     }
 
     // endregion
@@ -157,7 +239,7 @@ final class LogBuffer {
     // region Consumer
 
     public int read(final RecordHandler handler) {
-        final long head = UNSAFE.getLong(headAddress);
+        final long head = (long) HEAD.get(this);
 
         final int index = (int) head & mask;
         final int limit = Math.min(capacity - index, MAX_READ_LENGTH);
@@ -167,7 +249,7 @@ final class LogBuffer {
         try {
             do {
                 final int offset = index + read;
-                final int length = UNSAFE.getIntVolatile(null, dataAddress + offset);
+                final int length = (int) INT.getVolatile(bytes, offset);
 
                 if (length == 0) {
                     break;
@@ -183,9 +265,10 @@ final class LogBuffer {
             } while (read < limit);
         } finally {
             if (read != 0) {
-                UNSAFE.putByte(dataAddress + index, (byte) 0);
-                UNSAFE.setMemory(dataAddress + index + 1, read - 1, (byte) 0);
-                UNSAFE.putOrderedLong(null, headAddress, head + read);
+                // zeroing the first byte separately makes the bulk fill start at an odd address, which is faster
+                data.set(JAVA_BYTE, index, (byte) 0);
+                data.asSlice(index + 1, read - 1).fill((byte) 0);
+                HEAD.setRelease(this, head + read);
             }
         }
 
@@ -193,13 +276,13 @@ final class LogBuffer {
     }
 
     public void unblock() {
-        final long head = UNSAFE.getLong(null, headAddress);
-        UNSAFE.putOrderedLong(null, headAddress, head + (1L << 60));
+        final long head = (long) HEAD.get(this);
+        HEAD.setRelease(this, head + (1L << 60));
     }
 
     public boolean isEmpty() {
-        final long head = UNSAFE.getLong(headAddress);
-        final long tail = UNSAFE.getLongVolatile(null, tailAddress);
+        final long head = (long) HEAD.get(this);
+        final long tail = (long) TAIL.getVolatile(this);
 
         return tail == head;
     }

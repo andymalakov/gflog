@@ -23,10 +23,7 @@ subprojects {
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
-        // JDK 21 hides sun.misc.Unsafe when --release 8 is set. JDK 8 javac still sees it and emits Java 8 bytecode.
-        javaCompiler = javaToolchains.compilerFor {
-            languageVersion = JavaLanguageVersion.of(8)
-        }
+        options.release = 25
     }
 
     test {
@@ -40,7 +37,7 @@ subprojects {
 
     java {
         toolchain {
-            languageVersion = JavaLanguageVersion.of(21)
+            languageVersion = JavaLanguageVersion.of(25)
         }
         withJavadocJar()
         withSourcesJar()
@@ -119,7 +116,7 @@ project('gflog-core') {
         compileOnly 'com.google.code.findbugs:jsr305:3.0.1'
         api project(':gflog-api')
 
-        testImplementation 'org.mockito:mockito-core:3.5.11'
+        testImplementation 'org.mockito:mockito-core:5.25.0'
     }
 }
 
@@ -158,9 +155,9 @@ project('gflog-benchmark') {
     shadowJar.manifest.attributes << ['Main-Class': 'org.openjdk.jmh.Main']
 
     dependencies {
-        annotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.34'
-        implementation 'org.openjdk.jmh:jmh-core:1.34'
-        implementation 'org.openjdk.jol:jol-core:0.16'
+        annotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
+        implementation 'org.openjdk.jmh:jmh-core:1.37'
+        implementation 'org.openjdk.jol:jol-core:0.17'
         implementation 'org.hdrhistogram:HdrHistogram:2.1.12'
         implementation 'net.openhft:affinity:3.21ea83'
         implementation 'org.apache.logging.log4j:log4j-core:2.17.2'
