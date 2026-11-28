@@ -26,11 +26,28 @@ interface Tables {
 
         static final UnsafeTables INSTANCE = new UnsafeTables();
 
-        private static final long DIGITS = (Long) FfmSupport.formattingField("ADDRESS_OF_DIGITS_TABLE");
-        private static final long DAYS_TO_MONTH = (Long) FfmSupport.formattingField("ADDRESS_OF_DAYS_TO_MONTH_TABLE");
-        private static final long DAYS_TO_MONTH_LEAP = (Long) FfmSupport.formattingField("ADDRESS_OF_DAYS_TO_MONTH_LEAP_TABLE");
-        private static final long MONTH_TO_DAYS = (Long) FfmSupport.formattingField("ADDRESS_OF_MONTH_TO_DAYS_TABLE");
-        private static final long MONTH_TO_DAYS_LEAP = (Long) FfmSupport.formattingField("ADDRESS_OF_MONTH_TO_DAYS_LEAP_TABLE");
+        // an own off-heap copy laid out like the original gflog tables, which are on-heap arrays now
+        private static final long DIGITS = UNSAFE.allocateMemory(4096);
+        private static final long DAYS_TO_MONTH = DIGITS + 256;
+        private static final long DAYS_TO_MONTH_LEAP = DAYS_TO_MONTH + ArrayTables.DAYS_TO_MONTH.length;
+        private static final long MONTH_TO_DAYS = DAYS_TO_MONTH_LEAP + ArrayTables.DAYS_TO_MONTH_LEAP.length + 1;
+        private static final long MONTH_TO_DAYS_LEAP = MONTH_TO_DAYS + 2L * ArrayTables.MONTH_TO_DAYS.length;
+
+        static {
+            for (int i = 0; i < ArrayTables.DIGITS.length; i++) {
+                UNSAFE.putShort(DIGITS + 2L * i, ArrayTables.DIGITS[i]);
+            }
+            for (int i = 0; i < ArrayTables.DAYS_TO_MONTH.length; i++) {
+                UNSAFE.putByte(DAYS_TO_MONTH + i, ArrayTables.DAYS_TO_MONTH[i]);
+            }
+            for (int i = 0; i < ArrayTables.DAYS_TO_MONTH_LEAP.length; i++) {
+                UNSAFE.putByte(DAYS_TO_MONTH_LEAP + i, ArrayTables.DAYS_TO_MONTH_LEAP[i]);
+            }
+            for (int i = 0; i < ArrayTables.MONTH_TO_DAYS.length; i++) {
+                UNSAFE.putShort(MONTH_TO_DAYS + 2L * i, ArrayTables.MONTH_TO_DAYS[i]);
+                UNSAFE.putShort(MONTH_TO_DAYS_LEAP + 2L * i, ArrayTables.MONTH_TO_DAYS_LEAP[i]);
+            }
+        }
 
         private UnsafeTables() {
         }

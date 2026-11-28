@@ -195,6 +195,54 @@ public final class Util {
                 ((b7 << 56) | (b6 << 48) | (b5 << 40) | (b4 << 32) | (b3 << 24) | (b2 << 16) | (b1 << 8) | b0);
     }
 
+    // the stores below write in the native byte order one byte at a time, the JIT merges them into a single wide store
+
+    public static void putShort(final byte[] array, final int index, final short value) {
+        if (NATIVE_BYTE_ORDER == ByteOrder.LITTLE_ENDIAN) {
+            array[index] = (byte) value;
+            array[index + 1] = (byte) (value >> 8);
+        } else {
+            array[index] = (byte) (value >> 8);
+            array[index + 1] = (byte) value;
+        }
+    }
+
+    public static void putInt(final byte[] array, final int index, final int value) {
+        if (NATIVE_BYTE_ORDER == ByteOrder.LITTLE_ENDIAN) {
+            array[index] = (byte) value;
+            array[index + 1] = (byte) (value >> 8);
+            array[index + 2] = (byte) (value >> 16);
+            array[index + 3] = (byte) (value >> 24);
+        } else {
+            array[index] = (byte) (value >> 24);
+            array[index + 1] = (byte) (value >> 16);
+            array[index + 2] = (byte) (value >> 8);
+            array[index + 3] = (byte) value;
+        }
+    }
+
+    public static void putLong(final byte[] array, final int index, final long value) {
+        if (NATIVE_BYTE_ORDER == ByteOrder.LITTLE_ENDIAN) {
+            array[index] = (byte) value;
+            array[index + 1] = (byte) (value >> 8);
+            array[index + 2] = (byte) (value >> 16);
+            array[index + 3] = (byte) (value >> 24);
+            array[index + 4] = (byte) (value >> 32);
+            array[index + 5] = (byte) (value >> 40);
+            array[index + 6] = (byte) (value >> 48);
+            array[index + 7] = (byte) (value >> 56);
+        } else {
+            array[index] = (byte) (value >> 56);
+            array[index + 1] = (byte) (value >> 48);
+            array[index + 2] = (byte) (value >> 40);
+            array[index + 3] = (byte) (value >> 32);
+            array[index + 4] = (byte) (value >> 24);
+            array[index + 5] = (byte) (value >> 16);
+            array[index + 6] = (byte) (value >> 8);
+            array[index + 7] = (byte) value;
+        }
+    }
+
     public static int codePointAt(final CharSequence sequence, final int index, final int end) {
         if (end - index < 2) {
             throw new IndexOutOfBoundsException("no space for surrogate pair: index=" + index + ", end=" + end);

@@ -13,24 +13,6 @@ import java.nio.ByteBuffer;
 
 final class LogLocalEntry implements LogEntry, LogEntryTemplate {
 
-    private static final long LENGTH_OFFSET;
-    private static final long LOG_NAME_OFFSET;
-    private static final long LOG_LEVEL_OFFSET;
-    private static final long TIMESTAMP_OFFSET;
-    private static final long APPENDER_MASK_OFFSET;
-    private static final long THREAD_NAME_LENGTH_OFFSET;
-    private static final long THREAD_NAME_DATA_OFFSET;
-
-    static {
-        LENGTH_OFFSET = Util.align(Util.ARRAY_BYTE_BASE_OFFSET, Util.SIZE_OF_LONG) + LogRecordEncoder.LENGTH_OFFSET;
-        LOG_NAME_OFFSET = LENGTH_OFFSET + LogRecordEncoder.LOG_NAME_OFFSET;
-        TIMESTAMP_OFFSET = LENGTH_OFFSET + LogRecordEncoder.TIMESTAMP_OFFSET;
-        APPENDER_MASK_OFFSET = LENGTH_OFFSET + LogRecordEncoder.APPENDER_MASK_OFFSET;
-        LOG_LEVEL_OFFSET = LENGTH_OFFSET + LogRecordEncoder.LOG_LEVEL_OFFSET;
-        THREAD_NAME_LENGTH_OFFSET = LENGTH_OFFSET + LogRecordEncoder.THREAD_NAME_LENGTH_OFFSET;
-        THREAD_NAME_DATA_OFFSET = LENGTH_OFFSET + LogRecordEncoder.ROOT_BLOCK_SIZE;
-    }
-
     private final LogService service;
     private final LogLimitedEntry entry;
     private final int offset;
@@ -59,7 +41,7 @@ final class LogLocalEntry implements LogEntry, LogEntryTemplate {
     }
 
     int length() {
-        return entry.length() - (int) (LENGTH_OFFSET - Util.ARRAY_BYTE_BASE_OFFSET);
+        return entry.length();
     }
 
     // region Append
@@ -906,9 +888,9 @@ final class LogLocalEntry implements LogEntry, LogEntryTemplate {
         reuse();
 
         final byte[] array = entry.array();
-        Util.UNSAFE.putInt(array, LOG_NAME_OFFSET, logName);
-        Util.UNSAFE.putLong(array, APPENDER_MASK_OFFSET, appenderMask);
-        Util.UNSAFE.putByte(array, LOG_LEVEL_OFFSET, (byte) logLevel);
+        Util.putInt(array, LogRecordEncoder.LOG_NAME_OFFSET, logName);
+        Util.putLong(array, LogRecordEncoder.APPENDER_MASK_OFFSET, appenderMask);
+        array[LogRecordEncoder.LOG_LEVEL_OFFSET] = (byte) logLevel;
     }
 
     void onClaim(final int logName, final int logLevel, final long appenderMask, final String template) {
@@ -923,21 +905,16 @@ final class LogLocalEntry implements LogEntry, LogEntryTemplate {
     }
 
     void onCommit(final long timestamp) {
-        Util.UNSAFE.putLong(entry.array(), TIMESTAMP_OFFSET, timestamp);
+        Util.putLong(entry.array(), LogRecordEncoder.TIMESTAMP_OFFSET, timestamp);
     }
 
     void copyTo(final ByteBuffer buffer, final int offset) {
-        final byte[] array = entry.array();
-        final int index = (int) (LENGTH_OFFSET - Util.ARRAY_BYTE_BASE_OFFSET);
-        // the claimed record has room up to the alignment, but the array may not
-        // (data starts at index 4 with compact object headers)
-        final int length = Math.min(Util.align(length(), Util.SIZE_OF_LONG), array.length - index);
-        buffer.put(offset, array, index, length);
+        // the array capacity and the claimed record are both aligned, so the aligned copy fits both
+        buffer.put(offset, entry.array(), 0, Util.align(length(), Util.SIZE_OF_LONG));
     }
 
     void wrapTo(final MutableBuffer wrapper) {
-        final int offset = (int) (LENGTH_OFFSET - Util.ARRAY_BYTE_BASE_OFFSET);
-        wrapper.wrap(entry.array(), offset, entry.length() - offset);
+        wrapper.wrap(entry.array(), 0, entry.length());
     }
 
     private void reuse() {
@@ -1001,16 +978,16 @@ final class LogLocalEntry implements LogEntry, LogEntryTemplate {
 
         final String threadName = thread.getName();
         final byte threadNameLength = (byte) Util.limitUtf8Index(threadName, 0, threadName.length(), Byte.MAX_VALUE);
-        final int offset = (int) (THREAD_NAME_DATA_OFFSET + threadNameLength - Util.ARRAY_BYTE_BASE_OFFSET);
+        final int offset = LogRecordEncoder.ROOT_BLOCK_SIZE + threadNameLength;
 
         final LogLimitedEntry entry = utf8 ?
                 new LogUtf8Entry(truncationSuffix, initialCapacity + offset, maxCapacity + offset) :
                 new LogAsciiEntry(truncationSuffix, initialCapacity + offset, maxCapacity + offset);
 
-        Util.UNSAFE.putInt(entry.array, LENGTH_OFFSET, 0);
-        Util.UNSAFE.putByte(entry.array, THREAD_NAME_LENGTH_OFFSET, threadNameLength);
+        Util.putInt(entry.array, LogRecordEncoder.LENGTH_OFFSET, 0);
+        entry.array[LogRecordEncoder.THREAD_NAME_LENGTH_OFFSET] = threadNameLength;
 
-        Formatting.formatUtf8String(threadName, 0, threadNameLength, entry.array, (int) (THREAD_NAME_DATA_OFFSET - Util.ARRAY_BYTE_BASE_OFFSET));
+        Formatting.formatUtf8String(threadName, 0, threadNameLength, entry.array, LogRecordEncoder.ROOT_BLOCK_SIZE);
         entry.reset(offset);
 
         return entry;

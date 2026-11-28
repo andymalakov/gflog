@@ -1,5 +1,7 @@
 package com.epam.deltix.gflog.core.util;
 
+import java.util.Arrays;
+
 import javax.annotation.Nonnegative;
 import javax.annotation.Nonnull;
 
@@ -26,6 +28,7 @@ public final class Formatting {
     public static final int MAX_LENGTH_OF_BOOLEAN = 5;
     public static final int MAX_LENGTH_OF_ALPHANUMERIC = 10;
     public static final int MAX_LENGTH_OF_INT = 11;
+    private static final int MAX_LENGTH_OF_UINT = 10;
     public static final int MAX_LENGTH_OF_LONG = 20;
     public static final int MAX_LENGTH_OF_DOUBLE = 30;
 
@@ -76,7 +79,10 @@ public final class Formatting {
     private static final int WORD_LONG_MIN_3 = makeInt('5', '8', '0', '8');
     private static final short WORD_ZERO_WITH_DOT = makeShort('0', '.');
 
-    private static final long[] ULONG_MULTIPLIER_TABLE = {
+    // the tables are padded to a power of two and indexed with a mask, so that the JIT can prove the index is in bounds
+    // and drop the range check
+
+    private static final long[] ULONG_MULTIPLIER_TABLE = Arrays.copyOf(new long[]{
             1,
             10,
             100,
@@ -96,9 +102,9 @@ public final class Formatting {
             10000000000000000L,
             100000000000000000L,
             1000000000000000000L
-    };
+    }, 32);
 
-    private static final int[] UINT_MULTIPLIER_TABLE = {
+    private static final int[] UINT_MULTIPLIER_TABLE = Arrays.copyOf(new int[]{
             1,
             10,
             100,
@@ -109,9 +115,9 @@ public final class Formatting {
             10000000,
             100000000,
             1000000000
-    };
+    }, 16);
 
-    private static final byte[] UINT_LENGTH_TABLE = {
+    private static final byte[] UINT_LENGTH_TABLE = Arrays.copyOf(new byte[]{
             9, 9, 9, 9, 9,
             8, 8, 8,
             7, 7, 7, 7,
@@ -121,7 +127,7 @@ public final class Formatting {
             3, 3, 3,
             2, 2, 2,
             1, 1, 1, 1, 1
-    };
+    }, 64);
 
     public static final int DAY_MS = 86400000;
     public static final long DAY_NS = 86400000000000L;
@@ -144,7 +150,8 @@ public final class Formatting {
 
     private static final int TIMESTAMP_BASE_YEAR = 1968;
 
-    private static final byte[] DAYS_TO_MONTH_TABLE = { // +1 day in January cause for ordinary year we are looking up for day + 1
+    // +1 day in January cause for ordinary year we are looking up for day + 1
+    private static final byte[] DAYS_TO_MONTH_TABLE = Arrays.copyOf(new byte[]{
             1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
             2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
             3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
@@ -157,9 +164,9 @@ public final class Formatting {
             10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
             11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
             12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12
-    };
+    }, 512);
 
-    private static final byte[] DAYS_TO_MONTH_LEAP_TABLE = {
+    private static final byte[] DAYS_TO_MONTH_LEAP_TABLE = Arrays.copyOf(new byte[]{
             1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
             2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
             3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
@@ -172,80 +179,25 @@ public final class Formatting {
             10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
             11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
             12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12
-    };
+    }, 512);
 
     // day start from 1 but we are looking up for ordinary year
-    private static final short[] MONTH_TO_DAYS_TABLE = {0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+    private static final short[] MONTH_TO_DAYS_TABLE = Arrays.copyOf(new short[]{0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334}, 16);
     // -1 since day start from 1, saving one sub
-    private static final short[] MONTH_TO_DAYS_LEAP_TABLE = {-1, -1, 30, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+    private static final short[] MONTH_TO_DAYS_LEAP_TABLE =
+            Arrays.copyOf(new short[]{-1, -1, 30, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334}, 16);
 
-    private static final Buffer BUFFER_REFERENCE;
-
-    private static final long ADDRESS_OF_ULONG_MULTIPLIER_TABLE;
-    private static final long ADDRESS_OF_UINT_MULTIPLIER_TABLE;
-    private static final long ADDRESS_OF_UINT_LENGTH_TABLE;
-    private static final long ADDRESS_OF_DIGITS_TABLE;
-    private static final long ADDRESS_OF_DAYS_TO_MONTH_TABLE;
-    private static final long ADDRESS_OF_DAYS_TO_MONTH_LEAP_TABLE;
-    private static final long ADDRESS_OF_MONTH_TO_DAYS_TABLE;
-    private static final long ADDRESS_OF_MONTH_TO_DAYS_LEAP_TABLE;
+    private static final short[] DIGITS_TABLE = new short[128];
 
     // region Tables
 
     static {
-        final int prePadding = 2 * DOUBLE_CACHE_LINE_SIZE; // for alignment
-        final int postPadding = DOUBLE_CACHE_LINE_SIZE;
-
-        final int ulongMultiplierTableSpace = ULONG_MULTIPLIER_TABLE.length * SIZE_OF_LONG;
-        final int uintMultiplierTableSpace = UINT_MULTIPLIER_TABLE.length * SIZE_OF_INT;
-        final int uintLengthTableSpace = UINT_LENGTH_TABLE.length;
-        final int digitsTableSpace = 100 * SIZE_OF_SHORT;
-
-        final int monthToDaysTableSpace = MONTH_TO_DAYS_TABLE.length * SIZE_OF_SHORT;
-        final int monthToDaysLeapTableSpace = MONTH_TO_DAYS_LEAP_TABLE.length * SIZE_OF_SHORT;
-
-        final int daysToMonthTableSpace = DAYS_TO_MONTH_TABLE.length;
-        final int daysToMonthLeapTableSpace = DAYS_TO_MONTH_LEAP_TABLE.length;
-
-        final int memorySpace = prePadding +
-                ulongMultiplierTableSpace + uintMultiplierTableSpace + align(uintLengthTableSpace, SIZE_OF_SHORT) +
-                digitsTableSpace +
-                monthToDaysTableSpace + monthToDaysLeapTableSpace +
-                daysToMonthTableSpace + daysToMonthLeapTableSpace +
-                postPadding;
-
-        final Buffer buffer = UnsafeBuffer.allocateDirectedAlignedPadded(memorySpace, DOUBLE_CACHE_LINE_SIZE);
-        final long memoryAddress = buffer.address();
-
-        BUFFER_REFERENCE = buffer;
-
-        ADDRESS_OF_ULONG_MULTIPLIER_TABLE = align(memoryAddress + DOUBLE_CACHE_LINE_SIZE, DOUBLE_CACHE_LINE_SIZE);
-        ADDRESS_OF_UINT_MULTIPLIER_TABLE = ADDRESS_OF_ULONG_MULTIPLIER_TABLE + ulongMultiplierTableSpace;
-        ADDRESS_OF_UINT_LENGTH_TABLE = ADDRESS_OF_UINT_MULTIPLIER_TABLE + uintMultiplierTableSpace;
-        ADDRESS_OF_DIGITS_TABLE = align(ADDRESS_OF_UINT_LENGTH_TABLE + uintLengthTableSpace, SIZE_OF_SHORT);
-        ADDRESS_OF_DAYS_TO_MONTH_TABLE = ADDRESS_OF_DIGITS_TABLE + digitsTableSpace;
-        ADDRESS_OF_DAYS_TO_MONTH_LEAP_TABLE = ADDRESS_OF_DAYS_TO_MONTH_TABLE + daysToMonthTableSpace;
-        ADDRESS_OF_MONTH_TO_DAYS_TABLE = ADDRESS_OF_DAYS_TO_MONTH_LEAP_TABLE + daysToMonthLeapTableSpace;
-        ADDRESS_OF_MONTH_TO_DAYS_LEAP_TABLE = ADDRESS_OF_MONTH_TO_DAYS_TABLE + monthToDaysTableSpace;
-
-        UNSAFE.copyMemory(ULONG_MULTIPLIER_TABLE, ARRAY_LONG_BASE_OFFSET, null, ADDRESS_OF_ULONG_MULTIPLIER_TABLE, ulongMultiplierTableSpace);
-        UNSAFE.copyMemory(UINT_MULTIPLIER_TABLE, ARRAY_INT_BASE_OFFSET, null, ADDRESS_OF_UINT_MULTIPLIER_TABLE, uintMultiplierTableSpace);
-        UNSAFE.copyMemory(UINT_LENGTH_TABLE, ARRAY_BYTE_BASE_OFFSET, null, ADDRESS_OF_UINT_LENGTH_TABLE, uintLengthTableSpace);
-
-        UNSAFE.copyMemory(DAYS_TO_MONTH_TABLE, ARRAY_BYTE_BASE_OFFSET, null, ADDRESS_OF_DAYS_TO_MONTH_TABLE, daysToMonthTableSpace);
-        UNSAFE.copyMemory(DAYS_TO_MONTH_LEAP_TABLE, ARRAY_BYTE_BASE_OFFSET, null, ADDRESS_OF_DAYS_TO_MONTH_LEAP_TABLE, daysToMonthLeapTableSpace);
-
-        UNSAFE.copyMemory(MONTH_TO_DAYS_TABLE, ARRAY_SHORT_BASE_OFFSET, null, ADDRESS_OF_MONTH_TO_DAYS_TABLE, monthToDaysTableSpace);
-        UNSAFE.copyMemory(MONTH_TO_DAYS_LEAP_TABLE, ARRAY_SHORT_BASE_OFFSET, null, ADDRESS_OF_MONTH_TO_DAYS_LEAP_TABLE, monthToDaysLeapTableSpace);
-
         for (int i = 0; i < 10; i++) {
             for (int j = 0; j < 10; j++) {
-                final int index = (10 * i + j) * SIZE_OF_SHORT;
-
                 final int firstDigit = i + '0';
                 final int secondDigit = j + '0';
 
-                UNSAFE.putShort(ADDRESS_OF_DIGITS_TABLE + index, makeShort(firstDigit, secondDigit));
+                DIGITS_TABLE[10 * i + j] = makeShort(firstDigit, secondDigit);
             }
         }
     }
@@ -261,14 +213,14 @@ public final class Formatting {
         // Preconditions:
         // assert length >= 0 && length <= 18;
 
-        return UNSAFE.getLong(ADDRESS_OF_ULONG_MULTIPLIER_TABLE + (length << 3));
+        return ULONG_MULTIPLIER_TABLE[length & 31];
     }
 
     public static int multiplierOfUInt(final @Nonnegative int length) {
         // Preconditions:
         // assert length >= 0 && length <= 9;
 
-        return UNSAFE.getInt(ADDRESS_OF_UINT_MULTIPLIER_TABLE + (length << 2));
+        return UINT_MULTIPLIER_TABLE[length & 15];
     }
 
     public static int lengthOfUInt(final @Nonnegative int value) {
@@ -276,7 +228,7 @@ public final class Formatting {
         // assert value >= 0;
 
         final int index = Integer.numberOfLeadingZeros(value);
-        final int length = UNSAFE.getByte(ADDRESS_OF_UINT_LENGTH_TABLE + index);
+        final int length = UINT_LENGTH_TABLE[index & 63];
         final int multiplier = multiplierOfUInt(length);
         return length + ((value >= multiplier) ? 1 : 0); // cmov
     }
@@ -301,7 +253,7 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.setMemory(array, ARRAY_BYTE_BASE_OFFSET + offset, zeros, ZERO);
+        Arrays.fill(array, offset, offset + zeros, ZERO);
         return offset + zeros;
     }
 
@@ -322,7 +274,7 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset, WORD_ZERO_WITH_DOT);
+        putShort(array, offset, WORD_ZERO_WITH_DOT);
         return offset + SIZE_OF_SHORT;
     }
 
@@ -340,7 +292,7 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.putInt(array, ARRAY_BYTE_BASE_OFFSET + offset, WORD_NULL);
+        putInt(array, offset, WORD_NULL);
         return offset + LENGTH_OF_NULL;
     }
 
@@ -349,8 +301,8 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset, WORD_NAN_1);
-        UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + SIZE_OF_SHORT + offset, WORD_NAN_2);
+        putShort(array, offset, WORD_NAN_1);
+        array[SIZE_OF_SHORT + offset] = WORD_NAN_2;
 
         return offset + LENGTH_OF_NAN;
     }
@@ -360,7 +312,7 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.putLong(array, ARRAY_BYTE_BASE_OFFSET + offset, WORD_INFINITY);
+        putLong(array, offset, WORD_INFINITY);
         return offset + LENGTH_OF_INFINITY;
     }
 
@@ -377,7 +329,7 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.putInt(array, ARRAY_BYTE_BASE_OFFSET + offset, WORD_TRUE);
+        putInt(array, offset, WORD_TRUE);
         return offset + LENGTH_OF_TRUE;
     }
 
@@ -386,8 +338,8 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.putInt(array, ARRAY_BYTE_BASE_OFFSET + offset, WORD_FALSE_1);
-        UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + SIZE_OF_INT + offset, WORD_FALSE_2);
+        putInt(array, offset, WORD_FALSE_1);
+        array[SIZE_OF_INT + offset] = WORD_FALSE_2;
 
         return offset + LENGTH_OF_FALSE;
     }
@@ -397,7 +349,7 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset, b);
+        array[offset] = b;
         return offset + LENGTH_OF_BYTE;
     }
 
@@ -421,13 +373,7 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.copyMemory(
-                bytes,
-                ARRAY_BYTE_BASE_OFFSET + bytesOffset,
-                array,
-                ARRAY_BYTE_BASE_OFFSET + offset,
-                bytesLength
-        );
+        System.arraycopy(bytes, bytesOffset, array, offset, bytesLength);
 
         return offset + bytesLength;
     }
@@ -496,14 +442,14 @@ public final class Formatting {
         // assert offset >= 0;
 
         if (c <= 0x007F) {
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset++, (byte) c);
+            array[offset++] = (byte) c;
         } else if (c <= 0x07FF) {
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset++, (byte) (0b11000000 | (c >> 6)));
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset++, (byte) (0b10000000 | (c & 0b111111)));
+            array[offset++] = (byte) (0b11000000 | (c >> 6));
+            array[offset++] = (byte) (0b10000000 | (c & 0b111111));
         } else if (!Character.isSurrogate(c)) {
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset++, (byte) (0b11100000 | (c >> 12)));
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset++, (byte) (0b10000000 | ((c >> 6) & 0b111111)));
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset++, (byte) (0b10000000 | (c & 0b111111)));
+            array[offset++] = (byte) (0b11100000 | (c >> 12));
+            array[offset++] = (byte) (0b10000000 | ((c >> 6) & 0b111111));
+            array[offset++] = (byte) (0b10000000 | (c & 0b111111));
         } else {
             throw new IllegalArgumentException("surrogate is not supported");
         }
@@ -523,7 +469,7 @@ public final class Formatting {
         final int length = value.length();
 
         for (int i = 0; i < length; i++) {
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + i + offset, (byte) (value.charAt(i) & 0x7F));
+            array[i + offset] = (byte) (value.charAt(i) & 0x7F);
         }
 
         return offset + length;
@@ -541,7 +487,7 @@ public final class Formatting {
         // assert offset >= 0;
 
         while (start < end) {
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset, (byte) (value.charAt(start) & 0x7F));
+            array[offset] = (byte) (value.charAt(start) & 0x7F);
             start++;
             offset++;
         }
@@ -627,7 +573,7 @@ public final class Formatting {
         final int length = value.length();
 
         for (int i = 0; i < length; i++) {
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + i + offset, (byte) (value.charAt(i) & 0x7F));
+            array[i + offset] = (byte) (value.charAt(i) & 0x7F);
         }
 
         return offset + length;
@@ -645,7 +591,7 @@ public final class Formatting {
         // assert offset >= 0;
 
         while (start < end) {
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset, (byte) (value.charAt(start) & 0x7F));
+            array[offset] = (byte) (value.charAt(start) & 0x7F);
             start++;
             offset++;
         }
@@ -794,7 +740,7 @@ public final class Formatting {
     }
 
     public static int formatUInt(@Nonnegative int value,
-                                 final @Nonnegative int valueLength,
+                                 @Nonnegative int valueLength,
                                  final @Nonnull byte[] array,
                                  @Nonnegative int offset) {
         // Preconditions:
@@ -804,24 +750,51 @@ public final class Formatting {
         // assert offset >= 0;
 
         final int end = offset + valueLength;
-        final int limit = offset + 1;
-        offset = end;
 
-        while (offset > limit) {
-            final int newValue = (int) (2748779070L * value >>> 38);
-            final int remainder = value - newValue * 100;
-            value = newValue;
-
-            offset -= 2;
-            final short digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
-            UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset, digits);
+        if (valueLength > MAX_LENGTH_OF_UINT) {
+            formatZeros(valueLength - MAX_LENGTH_OF_UINT, array, offset);
+            valueLength = MAX_LENGTH_OF_UINT;
         }
 
-        if (offset == limit) {
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET - 1 + offset, (byte) (value + ZERO));
+        offset = end;
+
+        switch (valueLength >> 1) {
+            case 5:
+                offset -= 2;
+                value = formatLastTwoDigits(value, array, offset);
+                // fall through
+            case 4:
+                offset -= 2;
+                value = formatLastTwoDigits(value, array, offset);
+                // fall through
+            case 3:
+                offset -= 2;
+                value = formatLastTwoDigits(value, array, offset);
+                // fall through
+            case 2:
+                offset -= 2;
+                value = formatLastTwoDigits(value, array, offset);
+                // fall through
+            case 1:
+                offset -= 2;
+                value = formatLastTwoDigits(value, array, offset);
+                // fall through
+            default:
+                break;
+        }
+
+        if ((valueLength & 1) != 0) {
+            array[offset - 1] = (byte) (value + ZERO);
         }
 
         return end;
+    }
+
+    private static int formatLastTwoDigits(final int value, final byte[] array, final int offset) {
+        final int newValue = (int) (2748779070L * value >>> 38);
+        final int remainder = value - newValue * 100;
+        putShort(array, offset, DIGITS_TABLE[remainder & 127]);
+        return newValue;
     }
 
     public static int formatUInt(@Nonnegative int value,
@@ -844,7 +817,7 @@ public final class Formatting {
             value = newValue;
 
             offset -= 2;
-            final short digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
+            final short digits = DIGITS_TABLE[remainder & 127];
             buffer.putShort(offset, digits);
         }
 
@@ -863,8 +836,8 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        final short digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (value << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset, digits);
+        final short digits = DIGITS_TABLE[value & 127];
+        putShort(array, offset, digits);
 
         return offset + 2;
     }
@@ -877,7 +850,7 @@ public final class Formatting {
         // assert buffer != null;
         // assert offset >= 0;
 
-        final short digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (value << 1));
+        final short digits = DIGITS_TABLE[value & 127];
         buffer.putShort(offset, digits);
         return offset + 2;
     }
@@ -892,10 +865,10 @@ public final class Formatting {
         final int rightPart = value - leftPart * 100;
 
         final byte leftDigit = (byte) (leftPart + ZERO);
-        final short rightDigits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (rightPart << 1));
+        final short rightDigits = DIGITS_TABLE[rightPart & 127];
 
-        UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset, leftDigit);
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 1 + offset, rightDigits);
+        array[offset] = leftDigit;
+        putShort(array, 1 + offset, rightDigits);
 
         return offset + 3;
     }
@@ -910,7 +883,7 @@ public final class Formatting {
         final int rightPart = value - leftPart * 100;
 
         final byte leftDigit = (byte) (leftPart + ZERO);
-        final short rightDigits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (rightPart << 1));
+        final short rightDigits = DIGITS_TABLE[rightPart & 127];
 
         buffer.putByte(offset, leftDigit);
         buffer.putShort(offset + 1, rightDigits);
@@ -929,11 +902,11 @@ public final class Formatting {
         final int leftPart = (int) (2748779070L * (long) value >>> 38);
         final int rightPart = value - leftPart * 100;
 
-        final short leftDigits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (leftPart << 1));
-        final short rightDigits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (rightPart << 1));
+        final short leftDigits = DIGITS_TABLE[leftPart & 127];
+        final short rightDigits = DIGITS_TABLE[rightPart & 127];
 
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset, leftDigits);
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 2 + offset, rightDigits);
+        putShort(array, offset, leftDigits);
+        putShort(array, 2 + offset, rightDigits);
 
         return offset + 4;
     }
@@ -949,8 +922,8 @@ public final class Formatting {
         final int leftPart = (int) (2748779070L * (long) value >>> 38);
         final int rightPart = value - leftPart * 100;
 
-        final short leftDigits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (leftPart << 1));
-        final short rightDigits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (rightPart << 1));
+        final short leftDigits = DIGITS_TABLE[leftPart & 127];
+        final short rightDigits = DIGITS_TABLE[rightPart & 127];
 
         buffer.putShort(offset, leftDigits);
         buffer.putShort(offset + 2, rightDigits);
@@ -969,23 +942,23 @@ public final class Formatting {
         int newValue = (int) (2748779070L * (long) value >>> 38);
         int remainder = value - 100 * newValue;
 
-        short digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 6 + offset, digits);
+        short digits = DIGITS_TABLE[remainder & 127];
+        putShort(array, 6 + offset, digits);
 
         value = (int) (2748779070L * (long) newValue >>> 38);
         remainder = newValue - 100 * value;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 4 + offset, digits);
+        digits = DIGITS_TABLE[remainder & 127];
+        putShort(array, 4 + offset, digits);
 
         newValue = (int) (2748779070L * (long) value >>> 38);
         remainder = value - 100 * newValue;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 2 + offset, digits);
+        digits = DIGITS_TABLE[remainder & 127];
+        putShort(array, 2 + offset, digits);
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (newValue << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset, digits);
+        digits = DIGITS_TABLE[newValue & 127];
+        putShort(array, offset, digits);
 
         return offset + 8;
     }
@@ -1001,22 +974,22 @@ public final class Formatting {
         int newValue = (int) (2748779070L * (long) value >>> 38);
         int remainder = value - 100 * newValue;
 
-        short digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
+        short digits = DIGITS_TABLE[remainder & 127];
         buffer.putShort(offset + 6, digits);
 
         value = (int) (2748779070L * (long) newValue >>> 38);
         remainder = newValue - 100 * value;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
+        digits = DIGITS_TABLE[remainder & 127];
         buffer.putShort(offset + 4, digits);
 
         newValue = (int) (2748779070L * (long) value >>> 38);
         remainder = value - 100 * newValue;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
+        digits = DIGITS_TABLE[remainder & 127];
         buffer.putShort(offset + 2, digits);
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (newValue << 1));
+        digits = DIGITS_TABLE[newValue & 127];
         buffer.putShort(offset, digits);
 
         return offset + 8;
@@ -1033,27 +1006,27 @@ public final class Formatting {
         int newValue = (int) (2748779070L * (long) value >>> 38);
         int remainder = value - 100 * newValue;
 
-        short digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 7 + offset, digits);
+        short digits = DIGITS_TABLE[remainder & 127];
+        putShort(array, 7 + offset, digits);
 
         value = (int) (2748779070L * (long) newValue >>> 38);
         remainder = newValue - 100 * value;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 5 + offset, digits);
+        digits = DIGITS_TABLE[remainder & 127];
+        putShort(array, 5 + offset, digits);
 
         newValue = (int) (2748779070L * (long) value >>> 38);
         remainder = value - 100 * newValue;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 3 + offset, digits);
+        digits = DIGITS_TABLE[remainder & 127];
+        putShort(array, 3 + offset, digits);
 
         value = (int) (2748779070L * (long) newValue >>> 38);
         remainder = newValue - 100 * value;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 1 + offset, digits);
-        UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset, (byte) (value + ZERO));
+        digits = DIGITS_TABLE[remainder & 127];
+        putShort(array, 1 + offset, digits);
+        array[offset] = (byte) (value + ZERO);
 
         return offset + 9;
     }
@@ -1069,25 +1042,25 @@ public final class Formatting {
         int newValue = (int) (2748779070L * (long) value >>> 38);
         int remainder = value - 100 * newValue;
 
-        short digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
+        short digits = DIGITS_TABLE[remainder & 127];
         buffer.putShort(offset + 7, digits);
 
         value = (int) (2748779070L * (long) newValue >>> 38);
         remainder = newValue - 100 * value;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
+        digits = DIGITS_TABLE[remainder & 127];
         buffer.putShort(offset + 5, digits);
 
         newValue = (int) (2748779070L * (long) value >>> 38);
         remainder = value - 100 * newValue;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
+        digits = DIGITS_TABLE[remainder & 127];
         buffer.putShort(offset + 3, digits);
 
         value = (int) (2748779070L * (long) newValue >>> 38);
         remainder = newValue - 100 * value;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (remainder << 1));
+        digits = DIGITS_TABLE[remainder & 127];
         buffer.putShort(offset + 1, digits);
         buffer.putByte(offset, (byte) (value + ZERO));
 
@@ -1099,9 +1072,9 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.putLong(array, ARRAY_BYTE_BASE_OFFSET + offset, WORD_INT_MIN_1);
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + 8 + offset, WORD_INT_MIN_2);
-        UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + 10 + offset, WORD_INT_MIN_3);
+        putLong(array, offset, WORD_INT_MIN_1);
+        putShort(array, 8 + offset, WORD_INT_MIN_2);
+        array[10 + offset] = WORD_INT_MIN_3;
 
         return offset + MAX_LENGTH_OF_INT;
     }
@@ -1254,30 +1227,30 @@ public final class Formatting {
 
         final long left = value / 100_000_000;
 
-        short digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (left << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset, digits);
+        short digits = DIGITS_TABLE[(int) left & 127];
+        putShort(array, offset, digits);
 
         long right = value - 100_000_000 * left;
         long rightNew = 2748779070L * right >>> 38;
         long rightRemainder = right - 100 * rightNew;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (rightRemainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset + 8, digits);
+        digits = DIGITS_TABLE[(int) rightRemainder & 127];
+        putShort(array, offset + 8, digits);
 
         right = 2748779070L * rightNew >>> 38;
         rightRemainder = rightNew - 100 * right;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (rightRemainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset + 6, digits);
+        digits = DIGITS_TABLE[(int) rightRemainder & 127];
+        putShort(array, offset + 6, digits);
 
         rightNew = (int) (2748779070L * right >>> 38);
         rightRemainder = right - 100 * rightNew;
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (rightRemainder << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset + 4, digits);
+        digits = DIGITS_TABLE[(int) rightRemainder & 127];
+        putShort(array, offset + 4, digits);
 
-        digits = UNSAFE.getShort(ADDRESS_OF_DIGITS_TABLE + (rightNew << 1));
-        UNSAFE.putShort(array, ARRAY_BYTE_BASE_OFFSET + offset + 2, digits);
+        digits = DIGITS_TABLE[(int) rightNew & 127];
+        putShort(array, offset + 2, digits);
 
         return offset + 10;
     }
@@ -1302,9 +1275,9 @@ public final class Formatting {
         // assert array != null;
         // assert offset >= 0;
 
-        UNSAFE.putLong(array, ARRAY_BYTE_BASE_OFFSET + offset, WORD_LONG_MIN_1);
-        UNSAFE.putLong(array, ARRAY_BYTE_BASE_OFFSET + 8 + offset, WORD_LONG_MIN_2);
-        UNSAFE.putInt(array, ARRAY_BYTE_BASE_OFFSET + 16 + offset, WORD_LONG_MIN_3);
+        putLong(array, offset, WORD_LONG_MIN_1);
+        putLong(array, 8 + offset, WORD_LONG_MIN_2);
+        putInt(array, 16 + offset, WORD_LONG_MIN_3);
 
         return offset + MAX_LENGTH_OF_LONG;
     }
@@ -1476,7 +1449,7 @@ public final class Formatting {
             scale--;
         }
 
-        UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset, DOT);
+        array[offset] = DOT;
         return formatUInt(fraction, scale, array, ++offset);
     }
 
@@ -1511,7 +1484,7 @@ public final class Formatting {
             scale--;
         }
 
-        UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + offset, DOT);
+        array[offset] = DOT;
         return formatUInt(fraction, scale, array, ++offset);
     }
 
@@ -1685,7 +1658,7 @@ public final class Formatting {
         value = Long.rotateLeft(value, 10);
 
         for (int i = 0; i < length; i++) {
-            UNSAFE.putByte(array, ARRAY_BYTE_BASE_OFFSET + i + offset, (byte) ((value & 0x3F) + 0x20));
+            array[i + offset] = (byte) ((value & 0x3F) + 0x20);
             value = Long.rotateLeft(value, 6);
         }
 
@@ -1762,8 +1735,8 @@ public final class Formatting {
         days -= cycles4 * DAYS_IN_4_CYCLE;
 
         final boolean leapYear = days < DAYS_IN_LEAP_YEAR;
-        final long daysToMonthAddress = leapYear ? ADDRESS_OF_DAYS_TO_MONTH_LEAP_TABLE : ADDRESS_OF_DAYS_TO_MONTH_TABLE;
-        final long monthToDaysAddress = leapYear ? ADDRESS_OF_MONTH_TO_DAYS_LEAP_TABLE : ADDRESS_OF_MONTH_TO_DAYS_TABLE;
+        final byte[] daysToMonthTable = leapYear ? DAYS_TO_MONTH_LEAP_TABLE : DAYS_TO_MONTH_TABLE;
+        final short[] monthToDaysTable = leapYear ? MONTH_TO_DAYS_LEAP_TABLE : MONTH_TO_DAYS_TABLE;
 
         int year = TIMESTAMP_BASE_YEAR + (cycles4 << 2);
         final int yearsInCycle = (days - 1) / DAYS_IN_YEAR;
@@ -1771,8 +1744,8 @@ public final class Formatting {
         year += yearsInCycle;
         days -= yearsInCycle * DAYS_IN_YEAR; // for ordinary year more than actual days on 1
 
-        final int month = UNSAFE.getByte(daysToMonthAddress + days);
-        final int day = days - UNSAFE.getShort(monthToDaysAddress + (month << 1));
+        final int month = daysToMonthTable[days & 511];
+        final int day = days - monthToDaysTable[month & 15];
 
         offset = formatUInt4Digits(year, array, offset);
         offset = formatByte(MINUS, array, offset);
@@ -1796,8 +1769,8 @@ public final class Formatting {
         days -= cycles4 * DAYS_IN_4_CYCLE;
 
         final boolean leapYear = days < DAYS_IN_LEAP_YEAR;
-        final long daysToMonthAddress = leapYear ? ADDRESS_OF_DAYS_TO_MONTH_LEAP_TABLE : ADDRESS_OF_DAYS_TO_MONTH_TABLE;
-        final long monthToDaysAddress = leapYear ? ADDRESS_OF_MONTH_TO_DAYS_LEAP_TABLE : ADDRESS_OF_MONTH_TO_DAYS_TABLE;
+        final byte[] daysToMonthTable = leapYear ? DAYS_TO_MONTH_LEAP_TABLE : DAYS_TO_MONTH_TABLE;
+        final short[] monthToDaysTable = leapYear ? MONTH_TO_DAYS_LEAP_TABLE : MONTH_TO_DAYS_TABLE;
 
         int year = TIMESTAMP_BASE_YEAR + (cycles4 << 2);
         final int yearsInCycle = (days - 1) / DAYS_IN_YEAR;
@@ -1805,8 +1778,8 @@ public final class Formatting {
         year += yearsInCycle;
         days -= yearsInCycle * DAYS_IN_YEAR; // for ordinary year more than actual days on 1
 
-        final int month = UNSAFE.getByte(daysToMonthAddress + days);
-        final int day = days - UNSAFE.getShort(monthToDaysAddress + (month << 1));
+        final int month = daysToMonthTable[days & 511];
+        final int day = days - monthToDaysTable[month & 15];
 
         offset = formatUInt4Digits(year, buffer, offset);
         buffer.putByte(offset++, MINUS);
@@ -1914,8 +1887,8 @@ public final class Formatting {
         days -= cycles4 * DAYS_IN_4_CYCLE;
 
         final boolean leapYear = days < DAYS_IN_LEAP_YEAR;
-        final long daysToMonthAddress = leapYear ? ADDRESS_OF_DAYS_TO_MONTH_LEAP_TABLE : ADDRESS_OF_DAYS_TO_MONTH_TABLE;
-        final long monthToDaysAddress = leapYear ? ADDRESS_OF_MONTH_TO_DAYS_LEAP_TABLE : ADDRESS_OF_MONTH_TO_DAYS_TABLE;
+        final byte[] daysToMonthTable = leapYear ? DAYS_TO_MONTH_LEAP_TABLE : DAYS_TO_MONTH_TABLE;
+        final short[] monthToDaysTable = leapYear ? MONTH_TO_DAYS_LEAP_TABLE : MONTH_TO_DAYS_TABLE;
 
         int year = TIMESTAMP_BASE_YEAR + (cycles4 << 2);
         final int yearsInCycle = (days - 1) / DAYS_IN_YEAR;
@@ -1923,8 +1896,8 @@ public final class Formatting {
         year += yearsInCycle;
         days -= yearsInCycle * DAYS_IN_YEAR; // for ordinary year more than actual days on 1
 
-        final int month = UNSAFE.getByte(daysToMonthAddress + days);
-        final int day = days - UNSAFE.getShort(monthToDaysAddress + (month << 1));
+        final int month = daysToMonthTable[days & 511];
+        final int day = days - monthToDaysTable[month & 15];
 
         offset = formatUInt4Digits(year, array, offset);
         offset = formatByte(MINUS, array, offset);

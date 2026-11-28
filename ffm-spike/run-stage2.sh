@@ -6,7 +6,7 @@ set -euo pipefail
 JAVA=${JAVA:-/usr/lib/jvm/java-25-amazon-corretto/bin/java}
 DIR=$(cd "$(dirname "$0")" && pwd)
 OUT=$DIR/results/${RESULTS:-stage2}
-BASELINE_JAR=$DIR/results/baseline/benchmarks.jar
+BASELINE_JAR=${BASELINE_JAR:-$DIR/results/baseline/benchmarks.jar}
 STAGE2_JAR=$OUT/benchmarks.jar
 
 mkdir -p "$OUT"
