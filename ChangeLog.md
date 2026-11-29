@@ -1,5 +1,18 @@
 # Change Log
 
+## 4.0.0 (unreleased)
+
+- Requires Java 25 or newer.
+- No `sun.misc.Unsafe`: memory access goes through `MemorySegment`, `VarHandle` and `ByteBuffer`.
+- Breaking: `Buffer.address()` is replaced by `MemorySegment segment()`.
+- Breaking: `MutableBuffer.wrap(long address, int length)` is replaced by `wrap(MemorySegment segment)`.
+- Breaking: `UnsafeBuffer` is replaced by `SegmentBuffer`, and `allocateDirectAlignedPaded` is renamed to
+  `allocateDirectAlignedPadded`. `Util.fromUtf8String` returns a `SegmentBuffer`.
+- Breaking: `Util.UNSAFE` and `Util.ARRAY_*_BASE_OFFSET` are removed.
+- `ConsoleAppender` with `wrap=false` (the default) writes to `FileDescriptor.out` or `FileDescriptor.err` and no
+  longer follows a stream installed with `System.setOut` or `System.setErr`; such setups need
+  `gflog.console.appender.wrap=true`.
+
 ## 3.0.8
 
 - JUL bridge: support printf-style placeholders in log messages (#24).

@@ -6,10 +6,10 @@
 ![Continuous Integration](https://github.com/epam/GFLog/workflows/Continuous%20Integration/badge.svg?branch=main)
 ![CodeQL](https://github.com/epam/GFLog/workflows/CodeQL/badge.svg?branch=main)
 
-Highly efficient garbage-free logging framework for Java 8 and above.
+Highly efficient garbage-free logging framework for Java 25 and above.
 
-- Built and tested on Java 21
-- Compiled with JDK 8, so the published jars run on Java 8 and newer
+- Requires Java 25 or newer since 4.0; 3.0.x runs on Java 8 and newer
+- Does not use `sun.misc.Unsafe`, so it runs with `--sun-misc-unsafe-memory-access=deny`
 - Optimized formatting support for:
   - Epoch timestamps (milliseconds, nanoseconds)  
   - Alphanumeric values  
@@ -58,7 +58,7 @@ log.info("Hello %s! Current time is %s")
 
 ## Build
 
-The build uses Gradle 9 on Java 21. Compilation uses a JDK 8 toolchain, and Gradle downloads JDK 8 and JDK 21 if they are not already installed.
+The build uses Gradle 9 with a JDK 25 toolchain, and Gradle downloads JDK 25 if it is not already installed.
 
 ```
 ./gradlew build

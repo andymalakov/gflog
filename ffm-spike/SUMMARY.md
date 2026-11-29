@@ -1,6 +1,6 @@
 # FFM spike: removing sun.misc.Unsafe from gflog-core
 
-Branch `gflog25/ffm-spike`, based on `8f8ae18`, JDK 25 (Corretto 25+36), Linux on WSL2. All numbers come from JMH runs
+Branch `4.0/remove-unsafe-java25`, based on `8f8ae18`, JDK 25 (Corretto 25+36), Linux on WSL2. All numbers come from JMH runs
 on this one machine, with the two builds interleaved in the same session.
 
 ## Outcome
@@ -44,7 +44,7 @@ What the stages showed:
   from the bulk copies: `FfmBufferCopyBenchmark` measures about 1.2 ns more per copy than Unsafe, with or without
   the gflog bounds checks.
 
-## API changes for 3.0
+## API changes for 4.0
 
 - `Buffer.address()` is replaced by `MemorySegment segment()`.
 - `MutableBuffer.wrap(long address, int length)` is replaced by `wrap(MemorySegment segment)`.
