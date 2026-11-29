@@ -1,0 +1,88 @@
+# FFM spike: removing sun.misc.Unsafe from gflog-core
+
+Branch `gflog25/ffm-spike`, based on `8f8ae18`, JDK 25 (Corretto 25+36), Linux on WSL2. All numbers come from JMH runs
+on this one machine, with the two builds interleaved in the same session.
+
+## Outcome
+
+gflog-core no longer uses `sun.misc.Unsafe`. All 1891 tests pass with `--sun-misc-unsafe-memory-access=deny`, and so
+does logging end to end through the file, rolling file and both console appenders. Allocation is still zero.
+
+The cost against the original Unsafe build (`run-final.sh`):
+
+| Benchmark | Original | Now | Change |
+|---|---|---|---|
+| `entry1Arg`, noop appender (producer only) | 11.9M ops/s | 12.8M ops/s | +7.7% |
+| `template5Args`, noop appender (producer only) | 7.62M ops/s | 7.28M ops/s | −4.5% |
+| `entry1Arg`, file appender | 4.52M ops/s | 3.87M ops/s | −14% |
+| `template5Args`, file appender | 3.89M ops/s | 3.68M ops/s | −5% |
+
+The file appender numbers vary by up to 10% between rounds. `entry1Arg` was slower in every round; for
+`template5Args` one of the two original rounds (3.61M) was below both current ones.
+
+## Stages
+
+| Stage | Commit | What changed | Script |
+|---|---|---|---|
+| 0–1 | `fbf9a69` | Baseline, plus micro-benchmarks of every Unsafe-free way to access memory (`benchmark.ffm`) | `run-baseline.sh`, `run-stage1*.sh` |
+| 2 | `fbf9a69` | `LogBuffer` on a native `MemorySegment` with VarHandles for the counters and record headers | `run-stage2*.sh` |
+| 3a | `f7e9e47` | Producer formats into `byte[]` with plain stores and `Util` helpers; straight-line `formatUInt` | `run-stage2.sh` |
+| 3b | `5191d3e` | `SegmentBuffer` replaces `UnsafeBuffer` on the consumer side | `run-stage3b.sh` |
+| 4 | `cddee1e` | No Unsafe left in core: `Util.UNSAFE` removed, `ConsoleAppender` without reflection | tests under `deny` |
+
+What the stages showed:
+
+- Stage 1: memory segment accessors cost the most when one call site sees both heap and native memory (48 ns against
+  25 ns for Unsafe to format a timestamp), which is what layouts do. Byte buffer view VarHandles stay within about
+  10% of Unsafe.
+- Stage 3a: rewriting `formatUInt` without a loop made every single-type append as fast as or faster than Unsafe.
+  The UTF-8 mix in `LogEntryBenchmark.utf8` stayed 27% slower (not re-measured since); with `-XX:-UseSuperWord` most of the gap goes away,
+  so it comes from C2 vectorization, not from the stores.
+- Stage 3b: `SegmentBuffer` built on memory segment accessors made layouts 18–32% slower. Rebuilt on byte buffer view
+  VarHandles, with direct `byte[]` access for writable heap memory, layouts are within −8% to +4% of Stage 3a.
+  Formatting into a direct buffer, which the file and console appenders use, is about 12% slower, almost all of it
+  from the bulk copies: `FfmBufferCopyBenchmark` measures about 1.2 ns more per copy than Unsafe, with or without
+  the gflog bounds checks.
+
+## API changes for 3.0
+
+- `Buffer.address()` is replaced by `MemorySegment segment()`.
+- `MutableBuffer.wrap(long address, int length)` is replaced by `wrap(MemorySegment segment)`.
+- `UnsafeBuffer` is replaced by `SegmentBuffer`, and `allocateDirectAlignedPaded` is renamed to
+  `allocateDirectAlignedPadded`. `Util.fromUtf8String` returns a `SegmentBuffer`.
+- `Util.UNSAFE` and `Util.ARRAY_*_BASE_OFFSET` are removed.
+- `ConsoleAppender` with `wrap=false` (the default) writes to a channel on `FileDescriptor.out` or
+  `FileDescriptor.err`. It used to follow `System.out` through its wrapper streams, so it no longer follows a stream
+  installed with `System.setOut` or `System.setErr`; such setups need `gflog.console.appender.wrap=true`.
+
+## Open issues
+
+- `template5Args` is 4.5% slower. About every 100,000 records the ring buffer wraps, takes the slow path in
+  `LogBuffer.claim` for the first time, and C2 recompiles the caller. By then `LogLocalEntry.doCommit` has its own
+  C2 compile of 2.7–3.1 KB, above the size C2 inlines into a recompiled caller (`InlineSmallCode`, 2500 bytes), so
+  it becomes an out-of-line call. The original `doCommit` was 1.0–1.3 KB, because the Unsafe copy and release store
+  were a few instructions. Three fixes were tried and dropped:
+  - A heap `byte[]` ring buffer: since JDK 22 `byte[]` view VarHandles support only plain access, so the
+    release store needed to publish a record is not available.
+  - A separate view for the last template argument, so that only one `with()` inlines the commit: 6.4% slower,
+    because more callees ended up too big to inline after the recompile.
+  - A `doCommit` small enough for C1 to inline: C1 lowers its size limit with call depth, so it would depend on
+    how deeply user code nests its logging calls.
+- The file appender is 5–14% slower because of the bulk copies into its direct buffer. A heap output buffer was
+  tried and helped one benchmark while hurting the other, because `FileChannel.write` then copies every flush.
+- A heap `byte[]` ring buffer with the record headers in a separate `int[]` (which supports release and acquire)
+  would likely fix both issues: the producer copy becomes `System.arraycopy` and the consumer gets the fast heap
+  path. The header array costs 50% of the buffer size at today's 8-byte record alignment; coarser alignment costs
+  less memory but wastes more padding per record. Not tried.
+- `SegmentBuffer` keeps the gflog bounds checks (`gflog.bounds.check`, on by default) on top of the JDK's own, which
+  can't be turned off. Turning the gflog checks off showed no measurable gain in the copy benchmark.
+- JMH 1.37 calls Unsafe itself, so benchmarks can't run under `--sun-misc-unsafe-memory-access=deny`. The
+  benchmarks that compare against Unsafe get it from `benchmark.util.UnsafeAccess`.
+
+## Reproducing
+
+Build with `./gradlew test checkstyleMain checkstyleTest :gflog-benchmark:shadowJar`, then run the `run-*.sh` script
+for a stage under `nohup`. Each script copies the current benchmark jar into its results folder and runs it against
+the previous stage's jar (the baseline jar for `run-final.sh`). `summarize.py` prints a JMH JSON file as a table.
+`FfmSelfCheck` in the benchmark jar compares every formatting variant from Stage 1 against gflog's own output.
+The JMH results and logs are written to `results/` and are not checked in.
