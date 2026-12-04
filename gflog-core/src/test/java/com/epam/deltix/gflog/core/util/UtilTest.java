@@ -3,6 +3,9 @@ package com.epam.deltix.gflog.core.util;
 import org.junit.Assert;
 import org.junit.Test;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
 
@@ -36,6 +39,42 @@ public class UtilTest {
         verifyUtf8Conversion("在在在在", 0, "");
     }
 
+
+    @Test
+    public void testSetMemory() {
+        final int size = 64;
+        final int offset = 3;
+
+        for (int index = 0; index < 10; index++) {
+            for (int length = 0; index + length <= size - 2 * offset; length++) {
+                final byte[] array = new byte[size];
+                verifySetMemory(new SegmentBuffer(array, offset, size - 2 * offset), index, length, offset, array);
+
+                final ByteBuffer direct = ByteBuffer.allocateDirect(size);
+                verifySetMemory(new SegmentBuffer(direct, offset, size - 2 * offset), index, length, offset, direct);
+
+                final MemorySegment segment = Arena.ofAuto().allocate(size);
+                verifySetMemory(new SegmentBuffer(segment.asSlice(offset, size - 2 * offset)), index, length, offset,
+                        segment.asByteBuffer());
+            }
+        }
+    }
+
+    private static void verifySetMemory(final SegmentBuffer buffer, final int index, final int length,
+                                        final int offset, final Object memory) {
+        buffer.setMemory(index, length, (byte) 0x5A);
+
+        final byte[] actual = (memory instanceof byte[]) ? (byte[]) memory : new byte[((ByteBuffer) memory).capacity()];
+
+        if (memory instanceof ByteBuffer) {
+            ((ByteBuffer) memory).get(0, actual);
+        }
+
+        for (int i = 0; i < actual.length; i++) {
+            final boolean inside = i >= offset + index && i < offset + index + length;
+            Assert.assertEquals("index: " + index + ", length: " + length + ", byte: " + i, inside ? 0x5A : 0, actual[i]);
+        }
+    }
 
     @Test
     public void testLimitUtf8Length() {

@@ -5,6 +5,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 
 
 public final class SegmentBuffer implements MutableBuffer {
@@ -203,7 +204,25 @@ public final class SegmentBuffer implements MutableBuffer {
             Util.verifyBounds(index, length, capacity);
         }
 
-        MemorySegment.ofBuffer(memory).asSlice(offset + index, length).fill(value);
+        final byte[] array = this.array;
+        int position = offset + index;
+        final int end = position + length;
+
+        if (array != null) {
+            Arrays.fill(array, position, end, value);
+            return;
+        }
+
+        // plain stores, because a segment slice to fill would be a new object on every call
+        final long word = (value & 0xFFL) * 0x0101010101010101L;
+
+        for (; position <= end - Long.BYTES; position += Long.BYTES) {
+            LONG.set(memory, position, word);
+        }
+
+        for (; position < end; position++) {
+            memory.put(position, value);
+        }
     }
 
     @Override

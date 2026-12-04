@@ -6,7 +6,11 @@ on this one machine, with the two builds interleaved in the same session.
 ## Outcome
 
 gflog-core no longer uses `sun.misc.Unsafe`. All 1891 tests pass with `--sun-misc-unsafe-memory-access=deny`, and so
-does logging end to end through the file, rolling file and both console appenders. Allocation is still zero.
+does logging end to end through the file, rolling file and both console appenders.
+
+Logging allocates nothing, on the calling thread and on the gflog thread, the same as the original build. This holds
+with C2, with `-XX:-DoEscapeAnalysis` and with `-Xint`, so it doesn't depend on the JIT removing temporary objects
+(see Allocation below).
 
 The cost against the original Unsafe build (`run-final.sh`):
 
@@ -29,6 +33,7 @@ The file appender numbers vary by up to 10% between rounds. `entry1Arg` was slow
 | 3a | `f7e9e47` | Producer formats into `byte[]` with plain stores and `Util` helpers; straight-line `formatUInt` | `run-stage2.sh` |
 | 3b | `5191d3e` | `SegmentBuffer` replaces `UnsafeBuffer` on the consumer side | `run-stage3b.sh` |
 | 4 | `cddee1e` | No Unsafe left in core: `Util.UNSAFE` removed, `ConsoleAppender` without reflection | tests under `deny` |
+| 4b | see `git log` | `LogBuffer.read` and `SegmentBuffer.setMemory` zero with plain stores instead of filling a new slice | `garbageFreeTest` |
 
 What the stages showed:
 
@@ -43,6 +48,33 @@ What the stages showed:
   Formatting into a direct buffer, which the file and console appenders use, is about 12% slower, almost all of it
   from the bulk copies: `FfmBufferCopyBenchmark` measures about 1.2 ns more per copy than Unsafe, with or without
   the gflog bounds checks.
+
+## Allocation
+
+Up to Stage 4 the gflog thread allocated a `MemorySegment` slice on every `LogBuffer.read`, to zero the part it had
+read. C2 removed it in most runs, but not always: with the file appenders about one object every few hundred messages
+was left (0.04–0.13 B/op against 0.003–0.02 for the original in JMH `-prof gc`), more before C2 compiled the loop, and
+4–8 B/op with `-XX:-DoEscapeAnalysis`. The calling thread never allocated. Stage 4b zeroes with a loop of long
+stores, which C2 vectorizes and which is faster than both the slice fill and `Unsafe.setMemory` in
+`FfmZeroBenchmark` (28.5 ns against 72.6 ns for 4 KB).
+
+The check counts exact bytes per thread with `ThreadMXBean.getThreadAllocatedBytes` over 1M messages per case (20K
+with `-Xint`): `String`, `char`, `int`, `long`, `double` with and without precision, `boolean`, `StringBuilder` and a
+range of it, non-ASCII strings, `Loggable`, decimal64, both timestamps, templates, and disabled levels, through the
+noop, file, rolling file and both console appenders. Every case is 0 bytes on both threads in both builds, except:
+
+- A cached exception costs 24 B per message on the gflog thread in both builds: `Throwable.getStackTrace()` returns a
+  copy of the array.
+- A single 300–400 byte allocation once per run under C2, and about 31 KB once per run under `-Xint`, on the gflog
+  thread in both builds, from the first interpreted runs of its VarHandle call sites. It doesn't grow with the number
+  of messages.
+- Rolling a file allocates about 2.7 KB, in both builds.
+
+`GarbageFreeTest` in gflog-core keeps this from regressing. The `garbageFreeTest` task, part of `check`, runs it with
+`-XX:-DoEscapeAnalysis` and `--sun-misc-unsafe-memory-access=deny`, for the async and sync services, the file, daily
+rolling file and console appenders, and both encodings. Each case must allocate 0 bytes on the calling thread and on
+the gflog thread over 50K messages in one of three attempts. With the Stage 4 `LogBuffer` it fails every case,
+with 1.5–2.7 KB on the gflog thread in every attempt.
 
 ## API changes for 4.0
 

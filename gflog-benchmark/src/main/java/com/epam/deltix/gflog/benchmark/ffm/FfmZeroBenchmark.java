@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit;
 
 import static com.epam.deltix.gflog.benchmark.util.UnsafeAccess.UNSAFE;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_LONG_UNALIGNED;
 
 /**
  * Zeroing native memory at a 128-byte aligned (offset = 0) or odd (offset = 1) address.
@@ -37,6 +38,10 @@ public class FfmZeroBenchmark {
 
     private final MemorySegment memoryFg = FfmSupport.allocateNative(CAPACITY);
     private final MemorySegment segmentFg = FfmSupport.globalView(memoryFg);
+
+    private final MemorySegment zeros = FfmSupport.allocateNative(CAPACITY);
+    private final MemorySegment segmentC = FfmSupport.allocateNative(CAPACITY);
+    private final MemorySegment segmentL = FfmSupport.allocateNative(CAPACITY);
 
     private final MemorySegment memoryP = FfmSupport.allocateNative(CAPACITY);
     private final long addressP = memoryP.address();
@@ -72,6 +77,31 @@ public class FfmZeroBenchmark {
     public void zeroFgOdd() {
         segmentFg.set(JAVA_BYTE, offset, (byte) 0);
         segmentFg.asSlice(offset + 1, size - 1).fill((byte) 0);
+    }
+
+    @Benchmark
+    public void zeroCopy() {
+        MemorySegment.copy(zeros, 0, segmentC, offset, size);
+    }
+
+    @Benchmark
+    public void zeroCopyOdd() {
+        segmentC.set(JAVA_BYTE, offset, (byte) 0);
+        MemorySegment.copy(zeros, 0, segmentC, offset + 1, size - 1);
+    }
+
+    @Benchmark
+    public void zeroLongs() {
+        final int end = offset + size;
+        int i = offset;
+
+        for (; i <= end - Long.BYTES; i += Long.BYTES) {
+            segmentL.set(JAVA_LONG_UNALIGNED, i, 0L);
+        }
+
+        for (; i < end; i++) {
+            segmentL.set(JAVA_BYTE, i, (byte) 0);
+        }
     }
 
     @Benchmark

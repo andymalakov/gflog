@@ -118,6 +118,34 @@ project('gflog-core') {
 
         testImplementation 'org.mockito:mockito-core:5.25.0'
     }
+
+    test {
+        filter {
+            excludeTestsMatching '*.GarbageFreeTest'
+        }
+    }
+
+    // escape analysis is off, so that an allocation which C2 removes in some inlining contexts and not in others fails
+    def garbageFreeTest = tasks.register('garbageFreeTest', Test) {
+        description = 'Checks that logging allocates nothing, with escape analysis off.'
+        group = 'verification'
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath
+        jvmArgs '-XX:-DoEscapeAnalysis', '--sun-misc-unsafe-memory-access=deny'
+
+        filter {
+            includeTestsMatching '*.GarbageFreeTest'
+        }
+
+        testLogging {
+            events "passed", "skipped", "failed"
+            exceptionFormat = "full"
+        }
+    }
+
+    tasks.named('check') {
+        dependsOn garbageFreeTest
+    }
 }
 
 project('gflog-mail') {

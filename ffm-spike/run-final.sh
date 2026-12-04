@@ -9,7 +9,7 @@ BASELINE_JAR=${BASELINE_JAR:-$DIR/results/baseline/benchmarks.jar}
 CURRENT_JAR=$OUT/benchmarks.jar
 
 mkdir -p "$OUT"
-cp "$DIR/../gflog-benchmark/build/libs/gflog-benchmark-3.0.0-SNAPSHOT-all.jar" "$CURRENT_JAR"
+cp "$DIR/../gflog-benchmark/build/libs/gflog-benchmark-4.0.0-SNAPSHOT-all.jar" "$CURRENT_JAR"
 
 for round in $(seq 1 "${ROUNDS:-2}"); do
     for side in original stage4; do

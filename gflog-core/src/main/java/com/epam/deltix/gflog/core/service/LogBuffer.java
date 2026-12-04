@@ -12,7 +12,7 @@ import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_LONG_UNALIGNED;
 
 // the counters live in padded fields of a class hierarchy, because the JVM lays out superclass fields first
 // and keeps them apart, so each counter sits on its own pair of cache lines
@@ -265,9 +265,12 @@ final class LogBuffer extends LogBufferPadding3 {
             } while (read < limit);
         } finally {
             if (read != 0) {
-                // zeroing the first byte separately makes the bulk fill start at an odd address, which is faster
-                data.set(JAVA_BYTE, index, (byte) 0);
-                data.asSlice(index + 1, read - 1).fill((byte) 0);
+                // plain stores, because a segment slice to fill would be a new object on every read,
+                // the records are aligned, so whole longs cover the read part
+                for (int i = index, end = index + read; i < end; i += Long.BYTES) {
+                    data.set(JAVA_LONG_UNALIGNED, i, 0L);
+                }
+
                 HEAD.setRelease(this, head + read);
             }
         }
