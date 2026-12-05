@@ -15,7 +15,8 @@ final class GflogBenchmarkUtil {
     public static void prepare(final String config, final String encoding) {
         try {
             final String configFile = "classpath:com/epam/deltix/gflog/benchmark/gflog/gflog-" + config + "-benchmark.xml";
-            final String tempFile = generateTempFile("gflog-" + config + "-benchmark");
+            // benchmark.file=/dev/null keeps the disk out of file appender results
+            final String tempFile = System.getProperty("benchmark.file", generateTempFile("gflog-" + config + "-benchmark"));
 
             final Properties properties = new Properties();
             properties.setProperty("temp-file", tempFile);

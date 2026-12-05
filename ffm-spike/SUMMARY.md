@@ -12,17 +12,29 @@ Logging allocates nothing, on the calling thread and on the gflog thread, the sa
 with C2, with `-XX:-DoEscapeAnalysis` and with `-Xint`, so it doesn't depend on the JIT removing temporary objects
 (see Allocation below).
 
-The cost against the original Unsafe build (`run-final.sh`):
+The cost against the original Unsafe build, with Stage 4b: 10 interleaved rounds of 3 forks each, the file appender
+writing to `/dev/null`, the change paired by round with a 95% confidence interval
+(`ROUNDS=10 FORKS=3 LOG_FILE=/dev/null BASELINE_JAR=... run-final.sh`, then `compare-final.py`):
 
 | Benchmark | Original | Now | Change |
 |---|---|---|---|
-| `entry1Arg`, noop appender (producer only) | 11.9M ops/s | 12.8M ops/s | +7.7% |
-| `template5Args`, noop appender (producer only) | 7.62M ops/s | 7.28M ops/s | −4.5% |
-| `entry1Arg`, file appender | 4.52M ops/s | 3.87M ops/s | −14% |
-| `template5Args`, file appender | 3.89M ops/s | 3.68M ops/s | −5% |
+| `entry1Arg`, noop appender (producer only) | 11.92M ops/s | 12.96M ops/s | +8.7% ±2.6% |
+| `template5Args`, noop appender (producer only) | 7.91M ops/s | 7.50M ops/s | −5.2% ±0.7% |
+| `entry1Arg`, file appender (gflog thread is the bottleneck) | 9.65M ops/s | 7.93M ops/s | −17.8% ±0.7% |
+| `template5Args`, file appender (gflog thread is the bottleneck) | 9.48M ops/s | 7.85M ops/s | −17.2% ±1.3% |
 
-The file appender numbers vary by up to 10% between rounds. `entry1Arg` was slower in every round; for
-`template5Args` one of the two original rounds (3.61M) was below both current ones.
+With the file appender, the producer waits for the gflog thread, so these rows measure the consumer: decoding,
+layout formatting into the appender's direct buffer, and `FileChannel.write`. Writing to a file on the WSL2 virtual
+disk instead caps both builds at 4–5M ops/s on page cache write-back, which hides most of the gap (−4% to −5% in a
+3-round run) and makes single iterations vary by 10–16%, against 1.2–1.5% with `/dev/null`.
+
+The original runs with `--sun-misc-unsafe-memory-access=allow`, because the JDK 25 default (`warn`) makes every
+Unsafe memory access also read a volatile flag. In a 3-round run on disk that cost the original nothing measurable
+(within ±1.1% in all four benchmarks).
+
+`BASELINE_JAR` for the `/dev/null` run is built from `8f8ae18` with the Stage 0 `build.gradle` and the
+`benchmark.file` property in `GflogBenchmarkUtil`; its gflog-core and gflog-api classes are byte-identical to the
+baseline jar's.
 
 ## Stages
 
@@ -89,7 +101,7 @@ with 1.5–2.7 KB on the gflog thread in every attempt.
 
 ## Open issues
 
-- `template5Args` is 4.5% slower. About every 100,000 records the ring buffer wraps, takes the slow path in
+- `template5Args` is 5.3% slower with the noop appender. About every 100,000 records the ring buffer wraps, takes the slow path in
   `LogBuffer.claim` for the first time, and C2 recompiles the caller. By then `LogLocalEntry.doCommit` has its own
   C2 compile of 2.7–3.1 KB, above the size C2 inlines into a recompiled caller (`InlineSmallCode`, 2500 bytes), so
   it becomes an out-of-line call. The original `doCommit` was 1.0–1.3 KB, because the Unsafe copy and release store
@@ -100,8 +112,10 @@ with 1.5–2.7 KB on the gflog thread in every attempt.
     because more callees ended up too big to inline after the recompile.
   - A `doCommit` small enough for C1 to inline: C1 lowers its size limit with call depth, so it would depend on
     how deeply user code nests its logging calls.
-- The file appender is 5–14% slower because of the bulk copies into its direct buffer. A heap output buffer was
-  tried and helped one benchmark while hurting the other, because `FileChannel.write` then copies every flush.
+- The gflog thread is about 18% slower with the file appender when the disk isn't the bottleneck (4–5% on the WSL2
+  disk). Stage 3b put most of the cost of formatting into a direct buffer on the bulk copies, but that hasn't been
+  profiled end to end. A heap output buffer was tried and helped one benchmark while hurting the other, because
+  `FileChannel.write` then copies every flush.
 - A heap `byte[]` ring buffer with the record headers in a separate `int[]` (which supports release and acquire)
   would likely fix both issues: the producer copy becomes `System.arraycopy` and the consumer gets the fast heap
   path. The header array costs 50% of the buffer size at today's 8-byte record alignment; coarser alignment costs
