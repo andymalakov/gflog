@@ -113,6 +113,13 @@ with 1.5–2.7 KB on the gflog thread in every attempt.
 - `UnsafeBuffer` is replaced by `SegmentBuffer`, and `allocateDirectAlignedPaded` is renamed to
   `allocateDirectAlignedPadded`. `Util.fromUtf8String` returns a `SegmentBuffer`.
 - `Util.UNSAFE` and `Util.ARRAY_*_BASE_OFFSET` are removed.
+- `Buffer` and `MutableBuffer` are sealed, with `SegmentBuffer` as the only implementation. `SegmentBuffer.putBytes`
+  and `wrap(Buffer)` used to fall back to `segment().asByteBuffer()` for other implementations, which allocates two
+  objects per call; none exists in gflog, so the logging path never took it, but the API allowed one. Of the gflog
+  users checked, ember (gflog 3.0.8) implements neither interface and uses only the gflog-api, the configuration
+  classes and the built-in appender factories. The benchmark module's `UnsafeBuffer` no longer implements
+  `MutableBuffer`, so the Unsafe sides of `FfmFormattingBenchmark` (native memory) and `FfmMixedProfileBenchmark` go
+  through the `Target`/`Tables` harness instead of gflog-core's `Formatting`.
 - `ConsoleAppender` with `wrap=false` (the default) writes to a channel on `FileDescriptor.out` or
   `FileDescriptor.err`. It used to follow `System.out` through its wrapper streams, so it no longer follows a stream
   installed with `System.setOut` or `System.setErr`; such setups need `gflog.console.appender.wrap=true`.

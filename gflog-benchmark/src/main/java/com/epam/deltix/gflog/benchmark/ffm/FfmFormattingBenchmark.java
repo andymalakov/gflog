@@ -14,7 +14,6 @@ import com.epam.deltix.gflog.benchmark.ffm.Target.StaticNativeTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.UnsafeTarget;
 import com.epam.deltix.gflog.benchmark.util.UnsafeAccess;
 import com.epam.deltix.gflog.core.util.Formatting;
-import com.epam.deltix.gflog.core.util.MutableBuffer;
 import org.openjdk.jmh.annotations.*;
 
 import java.lang.foreign.MemorySegment;
@@ -23,7 +22,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * Formatting an 8-digit int and a timestamp into a heap byte[] (Array) and into native memory (Direct).
  * <p>
- * U is the real gflog code; Usink is the same Unsafe access through Target/Tables (checks the harness overhead).
+ * U is the real gflog code, into byte[] only, since gflog-core code takes no buffer but SegmentBuffer now;
+ * Usink is the Unsafe access through Target/Tables, the Unsafe reference.
  * Tables: U/Usink use the Unsafe off-heap tables, F/P/S use a static final native segment, Fa/V/J use Java arrays.
  * V writes to a buffer from MemorySegment.asByteBuffer(), Vb to one from ByteBuffer.allocateDirect().
  * Fg is F with a global-scope segment (no liveness check) instead of an Arena.ofAuto() one.
@@ -58,7 +58,6 @@ public class FfmFormattingBenchmark {
     private final MemorySegment directFgMemory = FfmSupport.allocateNative(CAPACITY);
     private final MemorySegment directUsinkMemory = FfmSupport.allocateNative(CAPACITY);
 
-    private final MutableBuffer directU = UnsafeBuffer.allocateDirectAligned(CAPACITY, FfmSupport.ALIGNMENT);
     private final Target directUsink = new UnsafeTarget(null, directUsinkMemory.address(), CAPACITY);
     private final Target directF = new SegmentTarget(FfmSupport.allocateNative(CAPACITY));
     private final Target directFg = new SegmentTarget(FfmSupport.globalView(directFgMemory));
@@ -115,11 +114,6 @@ public class FfmFormattingBenchmark {
     // endregion
 
     // region 8-digit int into native memory
-
-    @Benchmark
-    public int int8DirectU() {
-        return Formatting.formatUInt8Digits(nextInt(), directU, offset);
-    }
 
     @Benchmark
     public int int8DirectUsink() {
@@ -203,11 +197,6 @@ public class FfmFormattingBenchmark {
     // endregion
 
     // region timestamp into native memory
-
-    @Benchmark
-    public int tsDirectU() {
-        return Formatting.formatTimestamp(nextTimestamp(), directU, offset);
-    }
 
     @Benchmark
     public int tsDirectUsink() {

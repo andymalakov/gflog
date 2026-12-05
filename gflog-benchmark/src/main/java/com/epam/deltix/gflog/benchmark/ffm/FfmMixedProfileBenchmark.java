@@ -2,6 +2,7 @@ package com.epam.deltix.gflog.benchmark.ffm;
 
 import com.epam.deltix.gflog.benchmark.ffm.Tables.ArrayTables;
 import com.epam.deltix.gflog.benchmark.ffm.Tables.SegmentTables;
+import com.epam.deltix.gflog.benchmark.ffm.Tables.UnsafeTables;
 import com.epam.deltix.gflog.benchmark.ffm.Target.ArrayViewTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.BufferViewTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.HeapRebuiltTarget;
@@ -9,8 +10,8 @@ import com.epam.deltix.gflog.benchmark.ffm.Target.HeapSegmentTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.NativeRebuiltTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.NativeSegmentTarget;
 import com.epam.deltix.gflog.benchmark.ffm.Target.SegmentTarget;
-import com.epam.deltix.gflog.core.util.Formatting;
-import com.epam.deltix.gflog.core.util.MutableBuffer;
+import com.epam.deltix.gflog.benchmark.ffm.Target.UnsafeTarget;
+import com.epam.deltix.gflog.benchmark.util.UnsafeAccess;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.infra.BenchmarkParams;
 
@@ -29,6 +30,7 @@ import static java.lang.foreign.ValueLayout.JAVA_SHORT_UNALIGNED;
  * F2 is F with separate final classes for heap and native segments; G is F2 with a global-scope native segment.
  * H measures F after heap segments were used by unrelated code; A is F with heap written by a byte[] view VarHandle.
  * Vb is V with ByteBuffer.allocate() and ByteBuffer.allocateDirect() buffers.
+ * U is the Unsafe reference through Target/Tables, like Usink in FfmFormattingBenchmark.
  */
 @Warmup(iterations = 3, time = 1)
 @Measurement(iterations = 5, time = 1)
@@ -53,8 +55,10 @@ public class FfmMixedProfileBenchmark {
     private final MemorySegment directPMemory = FfmSupport.allocateNative(CAPACITY);
     private final MemorySegment directVMemory = FfmSupport.allocateNative(CAPACITY);
 
-    private final MutableBuffer heapU = UnsafeBuffer.allocateHeap(CAPACITY);
-    private final MutableBuffer directU = UnsafeBuffer.allocateDirectAligned(CAPACITY, FfmSupport.ALIGNMENT);
+    // keeps Arena.ofAuto() memory reachable while only its address is used
+    private final MemorySegment directUMemory = FfmSupport.allocateNative(CAPACITY);
+    private final Target heapU = new UnsafeTarget(new byte[CAPACITY], UnsafeAccess.ARRAY_BYTE_BASE_OFFSET, CAPACITY);
+    private final Target directU = new UnsafeTarget(null, directUMemory.address(), CAPACITY);
 
     private final Target heapF = new SegmentTarget(MemorySegment.ofArray(new byte[CAPACITY]));
     private final Target directF = new SegmentTarget(FfmSupport.allocateNative(CAPACITY));
@@ -92,7 +96,7 @@ public class FfmMixedProfileBenchmark {
 
             switch (variant) {
                 case 'U':
-                    warmupU(heap ? heapU : directU);
+                    warmup(UnsafeTables.INSTANCE, heap ? heapU : directU);
                     break;
                 case 'F':
                     warmup(SegmentTables.INSTANCE, heap ? heapF : directF);
@@ -128,11 +132,6 @@ public class FfmMixedProfileBenchmark {
         }
     }
 
-    private void warmupU(final MutableBuffer buffer) {
-        Formatting.formatUInt8Digits(nextInt(), buffer, offset);
-        Formatting.formatTimestamp(nextTimestamp(), buffer, offset);
-    }
-
     private void warmup(final Tables tables, final Target target) {
         TargetFormatting.formatUInt8Digits(nextInt(), tables, target, offset);
         TargetFormatting.formatTimestamp(nextTimestamp(), tables, target, offset);
@@ -155,7 +154,7 @@ public class FfmMixedProfileBenchmark {
 
     @Benchmark
     public int int8U() {
-        return Formatting.formatUInt8Digits(nextInt(), directU, offset);
+        return TargetFormatting.formatUInt8Digits(nextInt(), UnsafeTables.INSTANCE, directU, offset);
     }
 
     @Benchmark
@@ -200,7 +199,7 @@ public class FfmMixedProfileBenchmark {
 
     @Benchmark
     public int tsU() {
-        return Formatting.formatTimestamp(nextTimestamp(), directU, offset);
+        return TargetFormatting.formatTimestamp(nextTimestamp(), UnsafeTables.INSTANCE, directU, offset);
     }
 
     @Benchmark

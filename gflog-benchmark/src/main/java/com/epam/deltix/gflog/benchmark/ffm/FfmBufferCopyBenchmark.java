@@ -79,4 +79,8 @@ public class FfmBufferCopyBenchmark {
         dst.putBytes(0, src, 0, size);
     }
 
+    private static void copy(final UnsafeBuffer dst, final UnsafeBuffer src, final int size) {
+        dst.putBytes(0, src, 0, size);
+    }
+
 }

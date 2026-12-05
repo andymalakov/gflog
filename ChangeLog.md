@@ -9,6 +9,8 @@
 - Breaking: `UnsafeBuffer` is replaced by `SegmentBuffer`, and `allocateDirectAlignedPaded` is renamed to
   `allocateDirectAlignedPadded`. `Util.fromUtf8String` returns a `SegmentBuffer`.
 - Breaking: `Util.UNSAFE` and `Util.ARRAY_*_BASE_OFFSET` are removed.
+- Breaking: `Buffer` and `MutableBuffer` are sealed, `SegmentBuffer` is their only implementation, so copying between
+  buffers and wrapping one buffer in another never allocate.
 - `ConsoleAppender` with `wrap=false` (the default) writes to `FileDescriptor.out` or `FileDescriptor.err` and no
   longer follows a stream installed with `System.setOut` or `System.setErr`; such setups need
   `gflog.console.appender.wrap=true`.

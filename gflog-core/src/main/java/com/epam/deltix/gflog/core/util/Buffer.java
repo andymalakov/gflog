@@ -4,7 +4,8 @@ import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 
 
-public interface Buffer {
+// sealed, so that copies and views between buffers can always take the direct path, which allocates nothing
+public sealed interface Buffer permits MutableBuffer {
 
     int capacity();
 

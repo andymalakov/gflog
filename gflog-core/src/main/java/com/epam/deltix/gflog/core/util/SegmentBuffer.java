@@ -161,30 +161,19 @@ public final class SegmentBuffer implements MutableBuffer {
     }
 
     private void wrapView(final Buffer buffer, final int offset, final int length) {
-        if (buffer instanceof SegmentBuffer) {
-            final SegmentBuffer other = (SegmentBuffer) buffer;
+        final SegmentBuffer other = (SegmentBuffer) buffer;
 
-            // the other fields are always set together with the memory, so they are the same for the same memory
-            if (other.memory != memory) {
-                memory = other.memory;
-                array = other.array;
-                memorySource = other.memorySource;
-                memorySourceOffset = other.memorySourceOffset;
-                byteArray = other.byteArray;
-                byteBuffer = other.byteBuffer;
-            }
-
-            this.offset = other.offset + offset;
-        } else {
-            memory = buffer.segment().asByteBuffer();
-            array = null;
-            memorySource = null;
-            memorySourceOffset = 0;
-            this.offset = offset;
-            byteArray = buffer.byteArray();
-            byteBuffer = buffer.byteBuffer();
+        // the other fields are always set together with the memory, so they are the same for the same memory
+        if (other.memory != memory) {
+            memory = other.memory;
+            array = other.array;
+            memorySource = other.memorySource;
+            memorySourceOffset = other.memorySourceOffset;
+            byteArray = other.byteArray;
+            byteBuffer = other.byteBuffer;
         }
 
+        this.offset = other.offset + offset;
         this.capacity = length;
     }
 
@@ -457,22 +446,18 @@ public final class SegmentBuffer implements MutableBuffer {
             Util.verifyBounds(srcIndex, length, srcBuffer.capacity());
         }
 
-        if (srcBuffer instanceof SegmentBuffer) {
-            final SegmentBuffer src = (SegmentBuffer) srcBuffer;
+        final SegmentBuffer src = (SegmentBuffer) srcBuffer;
 
-            if (array != null) {
-                if (src.array != null) {
-                    System.arraycopy(src.array, src.offset + srcIndex, array, offset + index, length);
-                } else {
-                    src.memory.get(src.offset + srcIndex, array, offset + index, length);
-                }
-            } else if (src.array != null) {
-                memory.put(offset + index, src.array, src.offset + srcIndex, length);
+        if (array != null) {
+            if (src.array != null) {
+                System.arraycopy(src.array, src.offset + srcIndex, array, offset + index, length);
             } else {
-                memory.put(offset + index, src.memory, src.offset + srcIndex, length);
+                src.memory.get(src.offset + srcIndex, array, offset + index, length);
             }
+        } else if (src.array != null) {
+            memory.put(offset + index, src.array, src.offset + srcIndex, length);
         } else {
-            memory.put(offset + index, srcBuffer.segment().asByteBuffer(), srcIndex, length);
+            memory.put(offset + index, src.memory, src.offset + srcIndex, length);
         }
     }
 

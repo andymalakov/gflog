@@ -1,11 +1,8 @@
 package com.epam.deltix.gflog.benchmark.ffm;
 
 import com.epam.deltix.gflog.benchmark.util.UnsafeAccess;
-import com.epam.deltix.gflog.core.util.Buffer;
-import com.epam.deltix.gflog.core.util.MutableBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 
-import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 
 import static com.epam.deltix.gflog.benchmark.util.UnsafeAccess.UNSAFE;
@@ -13,9 +10,10 @@ import static com.epam.deltix.gflog.benchmark.util.UnsafeAccess.UNSAFE;
 
 /**
  * The Unsafe-based MutableBuffer that gflog-core used before it moved to SegmentBuffer, kept as a reference for the
- * FFM benchmarks. Only buffers created by this class can be wrapped by it.
+ * FFM benchmarks. MutableBuffer is sealed now, so this one has the same methods without implementing it and can't be
+ * passed to gflog-core code.
  */
-public final class UnsafeBuffer implements MutableBuffer {
+public final class UnsafeBuffer {
 
     private static final long BYTE_BUFFER_HB_FIELD_OFFSET;
     private static final long BYTE_BUFFER_OFFSET_FIELD_OFFSET;
@@ -55,11 +53,11 @@ public final class UnsafeBuffer implements MutableBuffer {
         wrap(buffer, offset, length);
     }
 
-    public UnsafeBuffer(final Buffer buffer) {
+    public UnsafeBuffer(final UnsafeBuffer buffer) {
         wrap(buffer);
     }
 
-    public UnsafeBuffer(final Buffer buffer, final int offset, final int length) {
+    public UnsafeBuffer(final UnsafeBuffer buffer, final int offset, final int length) {
         wrap(buffer, offset, length);
     }
 
@@ -67,7 +65,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         wrap(address, length);
     }
 
-    @Override
     public void wrap(final byte[] buffer) {
         addressOffset = UnsafeAccess.ARRAY_BYTE_BASE_OFFSET;
         capacity = buffer.length;
@@ -75,7 +72,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         byteBuffer = null;
     }
 
-    @Override
     public void wrap(final byte[] buffer, final int offset, final int length) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(buffer, offset, length);
@@ -87,7 +83,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         byteBuffer = null;
     }
 
-    @Override
     public void wrap(final ByteBuffer buffer) {
         byteBuffer = buffer;
 
@@ -102,7 +97,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         capacity = buffer.capacity();
     }
 
-    @Override
     public void wrap(final ByteBuffer buffer, final int offset, final int length) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(offset, length, buffer.capacity());
@@ -121,29 +115,22 @@ public final class UnsafeBuffer implements MutableBuffer {
         capacity = length;
     }
 
-    @Override
-    public void wrap(final Buffer buffer) {
-        addressOffset = ((UnsafeBuffer) buffer).address();
+    public void wrap(final UnsafeBuffer buffer) {
+        addressOffset = buffer.address();
         capacity = buffer.capacity();
         byteArray = buffer.byteArray();
         byteBuffer = buffer.byteBuffer();
     }
 
-    @Override
-    public void wrap(final Buffer buffer, final int offset, final int length) {
+    public void wrap(final UnsafeBuffer buffer, final int offset, final int length) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(offset, length, buffer.capacity());
         }
 
-        addressOffset = ((UnsafeBuffer) buffer).address() + offset;
+        addressOffset = buffer.address() + offset;
         capacity = length;
         byteArray = buffer.byteArray();
         byteBuffer = buffer.byteBuffer();
-    }
-
-    @Override
-    public void wrap(final MemorySegment segment) {
-        throw new UnsupportedOperationException();
     }
 
     public void wrap(final long address, final int length) {
@@ -153,26 +140,18 @@ public final class UnsafeBuffer implements MutableBuffer {
         byteBuffer = null;
     }
 
-    @Override
-    public MemorySegment segment() {
-        throw new UnsupportedOperationException();
-    }
-
     public long address() {
         return addressOffset;
     }
 
-    @Override
     public byte[] byteArray() {
         return byteArray;
     }
 
-    @Override
     public ByteBuffer byteBuffer() {
         return byteBuffer;
     }
 
-    @Override
     public void setMemory(final int index, final int length, final byte value) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, length, capacity);
@@ -188,12 +167,10 @@ public final class UnsafeBuffer implements MutableBuffer {
         }
     }
 
-    @Override
     public int capacity() {
         return capacity;
     }
 
-    @Override
     public long getLong(final int index) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, Util.SIZE_OF_LONG, capacity);
@@ -202,7 +179,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         return UNSAFE.getLong(byteArray, addressOffset + index);
     }
 
-    @Override
     public void putLong(final int index, final long value) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, Util.SIZE_OF_LONG, capacity);
@@ -211,7 +187,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         UNSAFE.putLong(byteArray, addressOffset + index, value);
     }
 
-    @Override
     public int getInt(final int index) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, Util.SIZE_OF_INT, capacity);
@@ -220,7 +195,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         return UNSAFE.getInt(byteArray, addressOffset + index);
     }
 
-    @Override
     public void putInt(final int index, final int value) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, Util.SIZE_OF_INT, capacity);
@@ -229,7 +203,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         UNSAFE.putInt(byteArray, addressOffset + index, value);
     }
 
-    @Override
     public short getShort(final int index) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, Util.SIZE_OF_SHORT, capacity);
@@ -238,7 +211,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         return UNSAFE.getShort(byteArray, addressOffset + index);
     }
 
-    @Override
     public void putShort(final int index, final short value) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, Util.SIZE_OF_SHORT, capacity);
@@ -247,7 +219,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         UNSAFE.putShort(byteArray, addressOffset + index, value);
     }
 
-    @Override
     public byte getByte(final int index) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, capacity);
@@ -256,7 +227,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         return UNSAFE.getByte(byteArray, addressOffset + index);
     }
 
-    @Override
     public void putByte(final int index, final byte value) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, capacity);
@@ -265,12 +235,10 @@ public final class UnsafeBuffer implements MutableBuffer {
         UNSAFE.putByte(byteArray, addressOffset + index, value);
     }
 
-    @Override
     public void getBytes(final int index, final byte[] dst) {
         getBytes(index, dst, 0, dst.length);
     }
 
-    @Override
     public void getBytes(final int index, final byte[] dst, final int offset, final int length) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, length, capacity);
@@ -280,19 +248,16 @@ public final class UnsafeBuffer implements MutableBuffer {
         UNSAFE.copyMemory(byteArray, addressOffset + index, dst, UnsafeAccess.ARRAY_BYTE_BASE_OFFSET + offset, length);
     }
 
-    @Override
-    public void getBytes(final int index, final MutableBuffer dstBuffer, final int dstIndex, final int length) {
+    public void getBytes(final int index, final UnsafeBuffer dstBuffer, final int dstIndex, final int length) {
         dstBuffer.putBytes(dstIndex, this, index, length);
     }
 
-    @Override
     public void getBytes(final int index, final ByteBuffer dstBuffer, final int length) {
         final int dstOffset = dstBuffer.position();
         getBytes(index, dstBuffer, dstOffset, length);
         dstBuffer.position(dstOffset + length);
     }
 
-    @Override
     public void getBytes(final int index, final ByteBuffer dstBuffer, final int dstOffset, final int length) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, length, capacity);
@@ -312,12 +277,10 @@ public final class UnsafeBuffer implements MutableBuffer {
         UNSAFE.copyMemory(byteArray, addressOffset + index, dstByteArray, dstBaseOffset + dstOffset, length);
     }
 
-    @Override
     public void putBytes(final int index, final byte[] src) {
         putBytes(index, src, 0, src.length);
     }
 
-    @Override
     public void putBytes(final int index, final byte[] src, final int offset, final int length) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, length, capacity);
@@ -327,14 +290,12 @@ public final class UnsafeBuffer implements MutableBuffer {
         UNSAFE.copyMemory(src, UnsafeAccess.ARRAY_BYTE_BASE_OFFSET + offset, byteArray, addressOffset + index, length);
     }
 
-    @Override
     public void putBytes(final int index, final ByteBuffer srcBuffer, final int length) {
         final int srcIndex = srcBuffer.position();
         putBytes(index, srcBuffer, srcIndex, length);
         srcBuffer.position(srcIndex + length);
     }
 
-    @Override
     public void putBytes(final int index, final ByteBuffer srcBuffer, final int srcIndex, final int length) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, length, capacity);
@@ -354,22 +315,20 @@ public final class UnsafeBuffer implements MutableBuffer {
         UNSAFE.copyMemory(srcByteArray, srcBaseOffset + srcIndex, byteArray, addressOffset + index, length);
     }
 
-    @Override
-    public void putBytes(final int index, final Buffer srcBuffer) {
+    public void putBytes(final int index, final UnsafeBuffer srcBuffer) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, srcBuffer.capacity(), capacity);
         }
 
         UNSAFE.copyMemory(
                 srcBuffer.byteArray(),
-                ((UnsafeBuffer) srcBuffer).address(),
+                srcBuffer.address(),
                 byteArray,
                 addressOffset + index,
                 srcBuffer.capacity());
     }
 
-    @Override
-    public void putBytes(final int index, final Buffer srcBuffer, final int srcIndex, final int length) {
+    public void putBytes(final int index, final UnsafeBuffer srcBuffer, final int srcIndex, final int length) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, length, capacity);
             Util.verifyBounds(srcIndex, length, srcBuffer.capacity());
@@ -377,13 +336,12 @@ public final class UnsafeBuffer implements MutableBuffer {
 
         UNSAFE.copyMemory(
                 srcBuffer.byteArray(),
-                ((UnsafeBuffer) srcBuffer).address() + srcIndex,
+                srcBuffer.address() + srcIndex,
                 byteArray,
                 addressOffset + index,
                 length);
     }
 
-    @Override
     public char getChar(final int index) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, Util.SIZE_OF_CHAR, capacity);
@@ -392,7 +350,6 @@ public final class UnsafeBuffer implements MutableBuffer {
         return UNSAFE.getChar(byteArray, addressOffset + index);
     }
 
-    @Override
     public void putChar(final int index, final char value) {
         if (Util.BOUNDS_CHECK_ENABLED) {
             Util.verifyBounds(index, Util.SIZE_OF_CHAR, capacity);

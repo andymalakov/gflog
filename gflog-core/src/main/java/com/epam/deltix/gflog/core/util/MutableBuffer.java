@@ -4,7 +4,7 @@ import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 
 
-public interface MutableBuffer extends Buffer {
+public sealed interface MutableBuffer extends Buffer permits SegmentBuffer {
 
     void wrap(byte[] buffer);
 
