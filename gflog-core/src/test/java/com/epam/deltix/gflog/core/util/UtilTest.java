@@ -5,6 +5,7 @@ import org.junit.Test;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
@@ -74,6 +75,41 @@ public class UtilTest {
             final boolean inside = i >= offset + index && i < offset + index + length;
             Assert.assertEquals("index: " + index + ", length: " + length + ", byte: " + i, inside ? 0x5A : 0, actual[i]);
         }
+    }
+
+    @Test
+    public void testViewFollowsRewrapToAnotherArray() {
+        final byte[] first = {1, 2, 3, 4};
+        final byte[] second = {5, 6, 7, 8};
+        final SegmentBuffer buffer = new SegmentBuffer(first);
+        final SegmentBuffer view = new SegmentBuffer();
+
+        view.wrap(buffer, 1, 2);
+        Assert.assertEquals(2, view.getByte(0));
+
+        buffer.wrap(second);
+        view.wrap(buffer, 1, 2);
+        Assert.assertEquals(6, view.getByte(0));
+        Assert.assertSame(second, view.byteArray());
+
+        final ByteBuffer direct = ByteBuffer.allocateDirect(4).put(0, second);
+        buffer.wrap(direct);
+        view.wrap(buffer, 2, 2);
+        Assert.assertEquals(7, view.getByte(0));
+        Assert.assertNull(view.byteArray());
+    }
+
+    @Test
+    public void testSegment() {
+        final byte[] array = {1, 2, 3, 4, 5, 6};
+        verifySegment(new SegmentBuffer(array, 1, 4));
+        verifySegment(new SegmentBuffer(ByteBuffer.wrap(array).slice(1, 5), 0, 4));
+        verifySegment(new SegmentBuffer(ByteBuffer.allocateDirect(6).put(0, array), 1, 4));
+        verifySegment(new SegmentBuffer(MemorySegment.ofArray(array).asSlice(1, 4)));
+    }
+
+    private static void verifySegment(final Buffer buffer) {
+        Assert.assertArrayEquals(new byte[]{2, 3, 4, 5}, buffer.segment().toArray(ValueLayout.JAVA_BYTE));
     }
 
     @Test

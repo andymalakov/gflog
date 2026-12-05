@@ -36,8 +36,11 @@ disk instead caps both builds at 4–5M ops/s on page cache write-back, which hi
 3-round run) and makes single iterations vary by 10–16%, against 1.2–1.5% with `/dev/null`.
 
 The original runs with `--sun-misc-unsafe-memory-access=allow`, because the JDK 25 default (`warn`) makes every
-Unsafe memory access also read a volatile flag. In a 3-round run on disk that cost the original nothing measurable
-(within ±1.1% in all four benchmarks).
+Unsafe memory access also read a volatile flag (`isMemoryAccessWarned()` in `sun.misc.Unsafe.beforeMemoryAccess`).
+In a 10-round `/dev/null` run of the original with and without the flag, `warn` cost it 3.4% ±0.8% in
+`template5Args` with the file appender and nothing measurable in the other three (−1.1% to −0.3%, each within its
+interval). Against the original in the default mode, the FFM build is −4.0% ±0.6% and −1.0% ±1.1% with the file
+appender, and +1.5% ±1.5% and −1.1% ±0.6% with the noop appender (`results/warn-devnull`).
 
 `BASELINE_JAR` for the `/dev/null` run is built from `8f8ae18` with the Stage 0 `build.gradle` and the
 `benchmark.file` property in `GflogBenchmarkUtil`; its gflog-core and gflog-api classes are byte-identical to the
@@ -100,10 +103,19 @@ noop, file, rolling file and both console appenders. Every case is 0 bytes on bo
   of messages.
 - Rolling a file allocates about 2.7 KB, in both builds.
 
+Until the fix after the sealing commit, `SegmentBuffer.wrap(byte[])` made a `ByteBuffer.wrap(array)` whenever the
+array differed from the last one it wrapped. The sync service wraps the calling thread's entry array into one shared
+buffer, so with more than one thread logging it allocated 56 bytes per message whenever the thread changed; the
+original `UnsafeBuffer.wrap(byte[])` only stored fields. A buffer on a `byte[]` now keeps no `ByteBuffer` at all,
+since every access goes to the array. The other `wrap` calls on the logging path wrap a `Buffer`, which only copies
+fields: the decoder's views of the ring buffer and of the sync service's buffer. `wrap(ByteBuffer)` and
+`wrap(MemorySegment)` still allocate on a new source, and only configuration code calls them.
+
 `GarbageFreeTest` in gflog-core keeps this from regressing. The `garbageFreeTest` task, part of `check`, runs it with
 `-XX:-DoEscapeAnalysis` and `--sun-misc-unsafe-memory-access=deny`, for the async and sync services, the file, daily
 rolling file and console appenders, and both encodings. Each case must allocate 0 bytes on the calling thread and on
-the gflog thread over 50K messages in one of three attempts. With the Stage 4 `LogBuffer` it fails every case,
+the gflog thread over 50K messages in one of three attempts. A second test has two threads take turns message by
+message, so that every commit comes from another thread than the one before. With the Stage 4 `LogBuffer` it fails every case,
 with 1.5–2.7 KB on the gflog thread in every attempt.
 
 ## API changes for 4.0

@@ -61,6 +61,7 @@ public class GarbageFreeTest {
 
     private final CountingAppender counter = new CountingAppender();
     private volatile Thread worker;
+    private volatile long turn;
     private long expected;
 
     private File directory;
@@ -165,6 +166,70 @@ public class GarbageFreeTest {
         Assert.assertTrue("logging allocated over " + MESSAGES + " messages:" + failures, failures.length() == 0);
     }
 
+    // every message comes from another thread than the one before, like on a service shared by threads
+    @Test
+    public void testLoggingFromTwoThreadsAllocatesNothing() throws Exception {
+        Assume.assumeTrue("the threads take turns by spinning", Runtime.getRuntime().availableProcessors() >= 2);
+
+        final Case test = cases(LogFactory.getLog("garbage-free")).get(0);
+        final long total = WARMUP_MESSAGES + (long) ATTEMPTS * MESSAGES;
+        final Thread other = new Thread(() -> takeTurns(test, 1, 0, total), "other");
+        other.start();
+
+        takeTurns(test, 0, 0, WARMUP_MESSAGES);
+        awaitTurn(WARMUP_MESSAGES);
+        expected += WARMUP_MESSAGES;
+        awaitRecords();
+
+        final StringBuilder attempts = new StringBuilder();
+        boolean passed = false;
+
+        for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+            final long start = WARMUP_MESSAGES + (long) attempt * MESSAGES;
+            Thread.sleep(10);
+
+            final long workerBefore = workerAllocatedBytes();
+            final long otherBefore = THREADS.getThreadAllocatedBytes(other.threadId());
+            final long callerBefore = THREADS.getCurrentThreadAllocatedBytes();
+
+            takeTurns(test, 0, start, start + MESSAGES);
+            awaitTurn(start + MESSAGES);
+            expected += MESSAGES;
+            awaitRecords();
+
+            final long caller = THREADS.getCurrentThreadAllocatedBytes() - callerBefore;
+            final long others = THREADS.getThreadAllocatedBytes(other.threadId()) - otherBefore;
+            final long worker = workerAllocatedBytes() - workerBefore;
+
+            passed |= (caller == 0 && others == 0 && worker == 0);
+            attempts.append(" [calling threads: ").append(caller).append(" B and ").append(others)
+                    .append(" B, gflog thread: ").append(worker).append(" B]");
+        }
+
+        other.join();
+        Assert.assertTrue("logging from two threads allocated over " + MESSAGES + " messages:" + attempts, passed);
+    }
+
+    private void takeTurns(final Case test, final int parity, final long from, final long to) {
+        for (long i = from + parity; i < to; i += 2) {
+            awaitTurn(i);
+            test.body.accept((int) i);
+            turn = i + 1;
+        }
+    }
+
+    private void awaitTurn(final long i) {
+        final long deadline = System.nanoTime() + TIMEOUT_NS;
+
+        while (turn != i) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("turn " + i + " did not come, the turn is " + turn);
+            }
+
+            Thread.onSpinWait();
+        }
+    }
+
     private void run(final Case test, final int messages) {
         for (int i = 0; i < messages; i++) {
             test.body.accept(i);
@@ -174,6 +239,10 @@ public class GarbageFreeTest {
             expected += messages;
         }
 
+        awaitRecords();
+    }
+
+    private void awaitRecords() {
         final long deadline = System.nanoTime() + TIMEOUT_NS;
 
         while (counter.count() < expected) {

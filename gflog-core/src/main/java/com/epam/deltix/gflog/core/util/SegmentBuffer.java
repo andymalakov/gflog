@@ -26,9 +26,10 @@ public final class SegmentBuffer implements MutableBuffer {
     private static final ByteBuffer EMPTY = ByteBuffer.allocate(0);
 
     // the whole wrapped memory, the buffer is the [offset, offset + capacity) part of it,
-    // keeping the whole memory lets re-wrapping avoid allocating a slice
+    // keeping the whole memory lets re-wrapping avoid allocating a slice;
+    // null when the array is set, so that wrapping another array allocates nothing
     private ByteBuffer memory = EMPTY;
-    // the array behind the memory with the same indexes, if the memory is a writable heap one
+    // the wrapped array, if the memory is a writable heap one, accessed directly
     private byte[] array;
     // the array or the byte buffer the memory was made for, if any, and where index 0 of it is in the memory
     private Object memorySource;
@@ -125,7 +126,7 @@ public final class SegmentBuffer implements MutableBuffer {
 
     private void wrapArray(final byte[] array, final int offset, final int length) {
         if (array != memorySource) {
-            memory = ByteBuffer.wrap(array);
+            memory = null;
             this.array = array;
             memorySource = array;
             memorySourceOffset = 0;
@@ -141,7 +142,7 @@ public final class SegmentBuffer implements MutableBuffer {
         if (buffer != memorySource) {
             if (buffer.hasArray()) {
                 array = buffer.array();
-                memory = ByteBuffer.wrap(array);
+                memory = null;
                 memorySourceOffset = buffer.arrayOffset();
                 byteArray = array;
             } else {
@@ -163,8 +164,8 @@ public final class SegmentBuffer implements MutableBuffer {
     private void wrapView(final Buffer buffer, final int offset, final int length) {
         final SegmentBuffer other = (SegmentBuffer) buffer;
 
-        // the other fields are always set together with the memory, so they are the same for the same memory
-        if (other.memory != memory) {
+        // the other fields are always set together with the memory and its source, so they are the same for the same pair
+        if (other.memory != memory || other.memorySource != memorySource) {
             memory = other.memory;
             array = other.array;
             memorySource = other.memorySource;
@@ -179,7 +180,8 @@ public final class SegmentBuffer implements MutableBuffer {
 
     @Override
     public MemorySegment segment() {
-        return MemorySegment.ofBuffer(memory).asSlice(offset, capacity);
+        final MemorySegment whole = (array != null) ? MemorySegment.ofArray(array) : MemorySegment.ofBuffer(memory);
+        return whole.asSlice(offset, capacity);
     }
 
     @Override
