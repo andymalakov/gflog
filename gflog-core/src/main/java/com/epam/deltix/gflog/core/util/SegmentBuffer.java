@@ -163,13 +163,18 @@ public final class SegmentBuffer implements MutableBuffer {
     private void wrapView(final Buffer buffer, final int offset, final int length) {
         if (buffer instanceof SegmentBuffer) {
             final SegmentBuffer other = (SegmentBuffer) buffer;
-            memory = other.memory;
-            array = other.array;
-            memorySource = other.memorySource;
-            memorySourceOffset = other.memorySourceOffset;
+
+            // the other fields are always set together with the memory, so they are the same for the same memory
+            if (other.memory != memory) {
+                memory = other.memory;
+                array = other.array;
+                memorySource = other.memorySource;
+                memorySourceOffset = other.memorySourceOffset;
+                byteArray = other.byteArray;
+                byteBuffer = other.byteBuffer;
+            }
+
             this.offset = other.offset + offset;
-            byteArray = other.byteArray;
-            byteBuffer = other.byteBuffer;
         } else {
             memory = buffer.segment().asByteBuffer();
             array = null;

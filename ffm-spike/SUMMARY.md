@@ -5,26 +5,33 @@ on this one machine, with the two builds interleaved in the same session.
 
 ## Outcome
 
-gflog-core no longer uses `sun.misc.Unsafe`. All 1891 tests pass with `--sun-misc-unsafe-memory-access=deny`, and so
+gflog-core no longer uses `sun.misc.Unsafe`. All 1892 tests pass with `--sun-misc-unsafe-memory-access=deny`, and so
 does logging end to end through the file, rolling file and both console appenders.
 
 Logging allocates nothing, on the calling thread and on the gflog thread, the same as the original build. This holds
 with C2, with `-XX:-DoEscapeAnalysis` and with `-Xint`, so it doesn't depend on the JIT removing temporary objects
 (see Allocation below).
 
-The cost against the original Unsafe build, with Stage 4b: 10 interleaved rounds of 3 forks each, the file appender
-writing to `/dev/null`, the change paired by round with a 95% confidence interval
+The cost against the original Unsafe build: 10 interleaved rounds of 3 forks each, the file appender writing to
+`/dev/null`, the change paired by round with a 95% confidence interval
 (`ROUNDS=10 FORKS=3 LOG_FILE=/dev/null BASELINE_JAR=... run-final.sh`, then `compare-final.py`):
 
-| Benchmark | Original | Now | Change |
-|---|---|---|---|
-| `entry1Arg`, noop appender (producer only) | 11.92M ops/s | 12.96M ops/s | +8.7% ±2.6% |
-| `template5Args`, noop appender (producer only) | 7.91M ops/s | 7.50M ops/s | −5.2% ±0.7% |
-| `entry1Arg`, file appender (gflog thread is the bottleneck) | 9.65M ops/s | 7.93M ops/s | −17.8% ±0.7% |
-| `template5Args`, file appender (gflog thread is the bottleneck) | 9.48M ops/s | 7.85M ops/s | −17.2% ±1.3% |
+| Benchmark | Original | Stage 4b | Stage 4c | Change at 4c |
+|---|---|---|---|---|
+| `entry1Arg`, noop appender | 11.99M ops/s | 12.96M ops/s | 12.05M ops/s | +0.5% ±1.0% |
+| `template5Args`, noop appender | 7.97M ops/s | 7.50M ops/s | 7.74M ops/s | −2.8% ±1.2% |
+| `entry1Arg`, file appender (gflog thread is the bottleneck) | 9.65M ops/s | 7.93M ops/s | 9.24M ops/s | −4.3% ±0.5% |
+| `template5Args`, file appender (gflog thread is the bottleneck) | 9.49M ops/s | 7.85M ops/s | 8.99M ops/s | −5.3% ±1.3% |
 
-With the file appender, the producer waits for the gflog thread, so these rows measure the consumer: decoding,
-layout formatting into the appender's direct buffer, and `FileChannel.write`. Writing to a file on the WSL2 virtual
+The original column is the Stage 4c run; the Stage 4b run measured it within 1% of that. With the file appender,
+the producer waits for the gflog thread, so these rows measure the consumer: decoding, layout formatting into the
+appender's direct buffer, and `FileChannel.write`.
+
+The noop rows aren't the producer alone either. The gflog thread still decodes every record, and the faster it is,
+the closer it follows the producer, reading and zeroing cache lines the producer has just written. Stage 4c's
+`wrapView` change runs only on the gflog thread, yet on its own it lowers `entry1Arg` noop by 7.4% and
+`template5Args` noop by 2.6% (4 interleaved rounds against Stage 4b). So Stage 4b's +8.7% came from its slower
+consumer, and with the consumer back near the original's speed, so is the producer. Writing to a file on the WSL2 virtual
 disk instead caps both builds at 4–5M ops/s on page cache write-back, which hides most of the gap (−4% to −5% in a
 3-round run) and makes single iterations vary by 10–16%, against 1.2–1.5% with `/dev/null`.
 
@@ -45,7 +52,8 @@ baseline jar's.
 | 3a | `f7e9e47` | Producer formats into `byte[]` with plain stores and `Util` helpers; straight-line `formatUInt` | `run-stage2.sh` |
 | 3b | `5191d3e` | `SegmentBuffer` replaces `UnsafeBuffer` on the consumer side | `run-stage3b.sh` |
 | 4 | `cddee1e` | No Unsafe left in core: `Util.UNSAFE` removed, `ConsoleAppender` without reflection | tests under `deny` |
-| 4b | see `git log` | `LogBuffer.read` and `SegmentBuffer.setMemory` zero with plain stores instead of filling a new slice | `garbageFreeTest` |
+| 4b | `f2a5d1c` | `LogBuffer.read` and `SegmentBuffer.setMemory` zero with plain stores instead of filling a new slice | `garbageFreeTest` |
+| 4c | see `git log` | `LogBuffer` memory from `ByteBuffer.allocateDirect` instead of an arena; `wrapView` keeps the fields when the memory is the same | `run-final.sh` |
 
 What the stages showed:
 
@@ -60,6 +68,16 @@ What the stages showed:
   Formatting into a direct buffer, which the file and console appenders use, is about 12% slower, almost all of it
   from the bulk copies: `FfmBufferCopyBenchmark` measures about 1.2 ns more per copy than Unsafe, with or without
   the gflog bounds checks.
+- Stage 4c: JFR execution sampling of the gflog thread (`entry1Arg`, file appender to `/dev/null`) put it at 144 ns
+  per record against 110 ns for the original. Decoding took 23.7 ns against 10.8, and copying the thread name, logger
+  name and message into the output buffer 20.3 ns against 6.9. Most of the difference was memory session checks
+  (`Buffer.session`, `MemorySessionImpl.checkValidStateRaw`, `ScopedMemoryAccess`). A `ByteBuffer` gets a session
+  only when it's a view of a memory segment, so the arena-allocated ring buffer paid them on every header read and
+  every copy out of it, while the appenders' `allocateDirect` buffers didn't. Allocating the ring buffer with
+  `ByteBuffer.allocateDirect` took `entry1Arg` with the file appender from 7.93M to 8.55M ops/s in a quick run. The
+  next item was `SegmentBuffer.wrapView` (6.1% self time against 3.2% for `UnsafeBuffer.wrap`), which the decoder
+  calls twice per record and which stored seven fields each time; storing only the offset and the capacity when the
+  memory is the same took it to 9.18M.
 
 ## Allocation
 
@@ -101,7 +119,7 @@ with 1.5–2.7 KB on the gflog thread in every attempt.
 
 ## Open issues
 
-- `template5Args` is 5.3% slower with the noop appender. About every 100,000 records the ring buffer wraps, takes the slow path in
+- `template5Args` is 2.8% slower with the noop appender (5.2% at Stage 4b). About every 100,000 records the ring buffer wraps, takes the slow path in
   `LogBuffer.claim` for the first time, and C2 recompiles the caller. By then `LogLocalEntry.doCommit` has its own
   C2 compile of 2.7–3.1 KB, above the size C2 inlines into a recompiled caller (`InlineSmallCode`, 2500 bytes), so
   it becomes an out-of-line call. The original `doCommit` was 1.0–1.3 KB, because the Unsafe copy and release store
@@ -112,10 +130,11 @@ with 1.5–2.7 KB on the gflog thread in every attempt.
     because more callees ended up too big to inline after the recompile.
   - A `doCommit` small enough for C1 to inline: C1 lowers its size limit with call depth, so it would depend on
     how deeply user code nests its logging calls.
-- The gflog thread is about 18% slower with the file appender when the disk isn't the bottleneck (4–5% on the WSL2
-  disk). Stage 3b put most of the cost of formatting into a direct buffer on the bulk copies, but that hasn't been
-  profiled end to end. A heap output buffer was tried and helped one benchmark while hurting the other, because
-  `FileChannel.write` then copies every flush.
+- The gflog thread is 4–5% slower with the file appender when the disk isn't the bottleneck (18% at Stage 4b). What
+  remains in the profile is spread thin: every `putByte` and `getByte` on a direct `ByteBuffer` still calls
+  `Buffer.session()`, which returns null, and the JDK index checks (`Buffer.checkIndex`, `Preconditions`), together
+  about 6% of the gflog thread. A heap output buffer was tried at Stage 3b and helped one benchmark while hurting the
+  other, because `FileChannel.write` then copies every flush.
 - A heap `byte[]` ring buffer with the record headers in a separate `int[]` (which supports release and acquire)
   would likely fix both issues: the producer copy becomes `System.arraycopy` and the consumer gets the fast heap
   path. The header array costs 50% of the buffer size at today's 8-byte record alignment; coarser alignment costs

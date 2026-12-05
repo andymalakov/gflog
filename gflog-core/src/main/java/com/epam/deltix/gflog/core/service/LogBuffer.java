@@ -5,7 +5,6 @@ import com.epam.deltix.gflog.core.util.MutableBuffer;
 import com.epam.deltix.gflog.core.util.SegmentBuffer;
 import com.epam.deltix.gflog.core.util.Util;
 
-import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -99,9 +98,11 @@ final class LogBuffer extends LogBufferPadding3 {
         this.mask = capacity - 1;
         this.maxRecordLength = capacity >>> 3;
 
-        this.data = Arena.ofAuto().allocate(capacity, Util.DOUBLE_CACHE_LINE_SIZE);
-        this.bytes = data.asByteBuffer();
-        this.buffer = new SegmentBuffer(data);
+        // a direct byte buffer has no memory session, unlike a view of an arena segment, so the accesses and
+        // the bulk copies through it skip the session checks
+        this.buffer = SegmentBuffer.allocateDirectAligned(capacity, Util.DOUBLE_CACHE_LINE_SIZE);
+        this.bytes = buffer.byteBuffer();
+        this.data = MemorySegment.ofBuffer(bytes);
     }
 
     public MutableBuffer buffer() {
